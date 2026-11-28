@@ -32,7 +32,6 @@ interface NavigationProps {
   onOpenFilters?: () => void;
   onSelectTab: (tab: AppTab) => void;
   onToggleTheme: () => void;
-  onOpenSupplierPortal: () => void;
   onOpenSupplierDashboard: () => void;
   onOpenAdminDashboard: () => void;
   onSignOut: () => void;
@@ -59,7 +58,6 @@ export function TopBar({
   onOpenFilters,
   onSelectTab,
   onToggleTheme,
-  onOpenSupplierPortal,
   onOpenSupplierDashboard,
   onOpenAdminDashboard,
   onSignOut,
@@ -197,7 +195,7 @@ export function TopBar({
                   <span>{isDark ? 'Switch to light mode' : 'Switch to dark mode'}</span>
                 </button>
 
-                {isApprovedSupplier ? (
+                {isApprovedSupplier && (
                   <button
                     type="button"
                     role="menuitem"
@@ -209,19 +207,6 @@ export function TopBar({
                   >
                     <Briefcase className="w-4 h-4 text-[var(--eh-brand)]" />
                     <span>Supplier dashboard</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onOpenSupplierPortal();
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                  >
-                    <Briefcase className="w-4 h-4 text-[var(--eh-brand)]" />
-                    <span>Supplier portal</span>
                   </button>
                 )}
 

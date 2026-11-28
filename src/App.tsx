@@ -1728,7 +1728,6 @@ export default function App() {
           setView({ kind: 'tab' });
         }}
         onToggleTheme={() => setIsDark((d) => !d)}
-        onOpenSupplierPortal={() => setSupplierPortalOpen(true)}
         onOpenSupplierDashboard={() => setView({ kind: 'supplierDashboard', previewOnly: false })}
         onOpenAdminDashboard={() => setView({ kind: 'adminDashboard', previewOnly: false })}
         onSignOut={handleSignOut}
