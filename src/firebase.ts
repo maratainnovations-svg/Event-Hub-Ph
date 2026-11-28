@@ -3,7 +3,12 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+// On Cloudflare, set VITE_FIREBASE_AUTH_DOMAIN to your site's own domain
+// (e.g. eventhub-ph.pages.dev) so the sign-in handler is same-origin.
+const authDomain =
+  (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain;
+
+const app = initializeApp({ ...firebaseConfig, authDomain });
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
