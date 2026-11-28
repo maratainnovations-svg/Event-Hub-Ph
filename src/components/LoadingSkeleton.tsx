@@ -32,7 +32,7 @@ export function LoadingSkeleton() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] h-16 pb-safe border-t md:border-x border-[var(--eh-line)] bg-[var(--eh-card)] grid grid-cols-5 gap-2 px-3 items-center">
+      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] min-h-16 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t md:border-x border-[var(--eh-line)] bg-[var(--eh-card)] grid grid-cols-5 gap-2 px-3 items-center">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="h-9 rounded-xl eh-shimmer" />
         ))}

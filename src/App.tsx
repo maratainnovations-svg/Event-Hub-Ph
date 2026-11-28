@@ -1564,7 +1564,7 @@ export default function App() {
       : supplierThreadMessages;
 
     return (
-      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
+      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
         <SupplierDashboard
           supplier={myOwnedSupplier}
           previewOnly={view.previewOnly}
@@ -1587,7 +1587,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1605,7 +1605,7 @@ export default function App() {
     const displayedReports = view.previewOnly ? previewReports : reports;
 
     return (
-      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
+      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
         <AdminDashboard
           previewOnly={view.previewOnly}
           applications={displayedApps}
@@ -1621,7 +1621,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1668,7 +1668,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-ink)] text-[var(--eh-bg)] px-4 py-2.5 text-sm font-medium shadow-lg"
+            className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-ink)] text-[var(--eh-bg)] px-4 py-2.5 text-sm font-medium shadow-lg"
           >
             {toast}
           </div>
@@ -1898,7 +1898,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-24 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
         >
           {toast}
         </div>

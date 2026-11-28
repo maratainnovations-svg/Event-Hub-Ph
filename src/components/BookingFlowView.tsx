@@ -137,7 +137,7 @@ export function BookingFlowView({
   }
 
   return (
-    <div className="space-y-5 pb-10 pb-safe">
+    <div className="space-y-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-3">
         <button
           type="button"

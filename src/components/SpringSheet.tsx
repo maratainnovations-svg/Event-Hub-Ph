@@ -58,7 +58,7 @@ export function SpringSheet({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="w-full max-w-[430px] mx-auto bg-[var(--eh-card)]/90 backdrop-blur-[20px] border border-[var(--eh-glass-border-prominent)] border-b-0 rounded-t-3xl p-5 pb-safe shadow-2xl max-h-[88dvh] flex flex-col"
+            className="w-full max-w-[430px] mx-auto bg-[var(--eh-card)]/90 backdrop-blur-[20px] border border-[var(--eh-glass-border-prominent)] border-b-0 rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl max-h-[88dvh] flex flex-col"
           >
             {/* Mobile drag handle */}
             <div className="flex justify-center pb-2.5 -mt-1 shrink-0">

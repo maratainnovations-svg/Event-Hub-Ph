@@ -105,7 +105,7 @@ export function AuthGate({
   };
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative overflow-x-hidden">
+    <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative overflow-x-hidden">
       <div className="w-full flex justify-end relative z-10">
         <button
           type="button"

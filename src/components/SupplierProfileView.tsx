@@ -453,7 +453,7 @@ export function SupplierProfileView({
       </div>
 
       {/* Thumb-Friendly Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] z-30 pb-safe px-3 py-2.5 bg-[var(--eh-card)]/85 backdrop-blur-[16px] border-t md:border-x border-[var(--eh-glass-border)] shadow-lg flex items-center gap-2">
+      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] z-30 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-[var(--eh-card)]/85 backdrop-blur-[16px] border-t md:border-x border-[var(--eh-glass-border)] shadow-lg flex items-center gap-2">
         <button
           type="button"
           onClick={() => {

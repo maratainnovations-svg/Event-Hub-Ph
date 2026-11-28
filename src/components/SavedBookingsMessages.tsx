@@ -641,7 +641,7 @@ export function ChatView({
 
       <form
         onSubmit={handleSubmit}
-        className="pt-3 pb-safe border-t border-[var(--eh-glass-border)] flex items-center gap-2.5"
+        className="pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--eh-glass-border)] flex items-center gap-2.5"
       >
         <input
           value={draft}
