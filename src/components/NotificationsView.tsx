@@ -69,7 +69,7 @@ export function NotificationsView({
               triggerHaptic(6);
               onMarkAllRead();
             }}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3 py-1.5 text-xs font-semibold text-[var(--eh-ink)] hover:border-white/25 active:scale-95 transition-all cursor-pointer shadow-sm"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3 py-1.5 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-95 transition-all cursor-pointer shadow-sm"
           >
             <CheckCheck className="w-3.5 h-3.5 text-[var(--eh-brand)]" strokeWidth={1.5} />
             <span>Mark all read</span>
@@ -90,10 +90,10 @@ export function NotificationsView({
               className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3.5 transition-all active:scale-[0.99] cursor-pointer backdrop-blur-[16px] ${
                 item.unread
                   ? 'border-[var(--eh-brand)]/55 bg-[var(--eh-card)]/80 shadow-md shadow-black/15'
-                  : 'border-white/10 bg-[var(--eh-card)]/75 hover:border-white/20 shadow-sm'
+                  : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)] shadow-sm'
               }`}
             >
-              <span className="w-9 h-9 rounded-xl border border-white/10 bg-[var(--eh-bg)]/80 flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-9 h-9 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 flex items-center justify-center shrink-0 mt-0.5">
                 <NotificationIcon kind={item.kind} />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
@@ -121,8 +121,8 @@ export function NotificationsView({
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center space-y-2 shadow-lg shadow-black/10">
-          <div className="w-10 h-10 rounded-xl border border-white/10 bg-[var(--eh-bg)]/80 mx-auto flex items-center justify-center">
+        <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center space-y-2 shadow-lg shadow-black/10">
+          <div className="w-10 h-10 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 mx-auto flex items-center justify-center">
             <Bell className="w-5 h-5 text-[var(--eh-icon-muted)]" strokeWidth={1.5} />
           </div>
           <p className="text-sm text-[var(--eh-mute)]">

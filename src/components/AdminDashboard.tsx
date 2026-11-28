@@ -82,7 +82,7 @@ export function AdminDashboard({
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[42px] px-4 py-2 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-white/20"
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           {previewOnly ? 'Exit preview' : 'Back to Explore'}
         </button>
@@ -98,7 +98,7 @@ export function AdminDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'apps'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Applications{pendingCount > 0 ? ` (${pendingCount})` : ''}
@@ -111,7 +111,7 @@ export function AdminDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'reports'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Reports{openReportsCount > 0 ? ` (${openReportsCount})` : ''}
@@ -124,7 +124,7 @@ export function AdminDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'comm'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Commission
@@ -138,7 +138,7 @@ export function AdminDashboard({
             className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
               tab === 'ids'
                 ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-                : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+                : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
             }`}
           >
             ID verification{pendingIdsCount > 0 ? ` (${pendingIdsCount})` : ''}
@@ -151,7 +151,7 @@ export function AdminDashboard({
           {applications.map((app) => (
             <article
               key={app.id}
-              className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-5 space-y-3 flex flex-col justify-between shadow-md shadow-black/10 hover:border-white/20 transition-all"
+              className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-5 space-y-3 flex flex-col justify-between shadow-md shadow-black/10 hover:border-[var(--eh-glass-border-hover)] transition-all"
             >
               <div className="space-y-1.5">
                 <div className="flex items-start justify-between gap-2">

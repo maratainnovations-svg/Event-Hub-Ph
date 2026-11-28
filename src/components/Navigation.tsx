@@ -79,7 +79,7 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 pt-safe border-b border-white/10 bg-[var(--eh-bg)]/80 backdrop-blur-[16px] shadow-sm">
+    <header className="sticky top-0 z-30 pt-safe border-b border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] shadow-sm">
       <div className="max-w-7xl mx-auto h-14 md:h-16 px-4 sm:px-6 flex items-center justify-between gap-2.5 md:gap-8">
         {/* Zone 1: Brand wordmark (desktop always; mobile when not in search-first explore bar) */}
         <button
@@ -103,7 +103,7 @@ export function TopBar({
               type="button"
               onClick={() => onSelectTab('home')}
               aria-label="EventHub PH"
-              className="shrink-0 w-9 h-9 rounded-lg border border-white/10 bg-[var(--eh-elevated)]/60 backdrop-blur-[16px] text-[var(--eh-accent)] font-display italic font-bold text-sm tracking-tight flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+              className="shrink-0 w-9 h-9 rounded-lg border border-[var(--eh-glass-border)] bg-[var(--eh-elevated)]/60 backdrop-blur-[16px] text-[var(--eh-accent)] font-display italic font-bold text-sm tracking-tight flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
             >
               EH
             </button>
@@ -118,7 +118,7 @@ export function TopBar({
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder="Search suppliers, towns"
                 aria-label="Search suppliers"
-                className="w-full h-9 rounded-lg border border-white/10 bg-[var(--eh-elevated)]/60 backdrop-blur-[16px] pl-9 pr-3 text-[13px] text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-white/20 focus:bg-[var(--eh-card)]/80 transition-colors"
+                className="w-full h-9 rounded-lg border border-[var(--eh-glass-border)] bg-[var(--eh-elevated)]/60 backdrop-blur-[16px] pl-9 pr-3 text-[13px] text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] focus:bg-[var(--eh-card)]/80 transition-colors"
               />
             </div>
             {onOpenFilters && (
@@ -129,7 +129,7 @@ export function TopBar({
                   onOpenFilters();
                 }}
                 aria-label="Open filters"
-                className={`relative shrink-0 w-9 h-9 rounded-lg border border-white/10 backdrop-blur-[16px] inline-flex items-center justify-center active:scale-95 transition-colors cursor-pointer ${
+                className={`relative shrink-0 w-9 h-9 rounded-lg border border-[var(--eh-glass-border)] backdrop-blur-[16px] inline-flex items-center justify-center active:scale-95 transition-colors cursor-pointer ${
                   activeFilterCount > 0
                     ? 'bg-[var(--eh-cat-active-bg)]/80 text-[var(--eh-accent)]'
                     : 'bg-[var(--eh-elevated)]/60 text-[var(--eh-icon-muted)]'
@@ -178,7 +178,7 @@ export function TopBar({
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             aria-label="Account menu"
-            className="h-9 md:min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium text-[var(--eh-ink)] hover:opacity-85 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+            className="h-9 md:min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] px-2.5 sm:px-3.5 text-xs sm:text-sm font-medium text-[var(--eh-ink)] hover:opacity-85 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
           >
             <User strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
             <span className="hidden sm:inline max-w-[120px] truncate">
@@ -189,9 +189,9 @@ export function TopBar({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/15 bg-[var(--eh-card)]/85 backdrop-blur-[20px] shadow-2xl p-2 z-50"
+              className="absolute right-0 mt-2 w-72 rounded-2xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)]/85 backdrop-blur-[20px] shadow-2xl p-2 z-50"
             >
-              <div className="px-3 py-2.5 border-b border-white/10">
+              <div className="px-3 py-2.5 border-b border-[var(--eh-glass-border)]">
                 <p className="text-sm font-semibold text-[var(--eh-ink)] truncate">{userAccount.name}</p>
                 <p className="text-xs text-[var(--eh-mute)] truncate">{userAccount.email}</p>
                 <p className="mt-1 text-xs text-[var(--eh-mute)]">
@@ -299,7 +299,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 pb-safe border-t border-white/10 bg-[var(--eh-card)]/80 backdrop-blur-[16px] shadow-lg grid grid-cols-5 px-1"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 pb-safe border-t border-[var(--eh-glass-border)] bg-[var(--eh-card)]/80 backdrop-blur-[16px] shadow-lg grid grid-cols-5 px-1"
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;

@@ -20,6 +20,7 @@ interface SavedViewProps {
   suppliers: Supplier[];
   favorites: Set<string>;
   getRatingStats: (supplier: Supplier) => { rating: number; reviewCount: number };
+  shouldHidePricing?: (supplier: Supplier) => boolean;
   onOpenSupplier: (supplierId: string) => void;
   onToggleFavorite: (supplierId: string) => void;
 }
@@ -28,6 +29,7 @@ export function SavedView({
   suppliers,
   favorites,
   getRatingStats,
+  shouldHidePricing,
   onOpenSupplier,
   onToggleFavorite,
 }: SavedViewProps) {
@@ -47,6 +49,7 @@ export function SavedView({
                 isSaved={true}
                 rating={stats.rating}
                 reviewCount={stats.reviewCount}
+                hidePricing={shouldHidePricing?.(supplier)}
                 onOpen={onOpenSupplier}
                 onToggleSave={onToggleFavorite}
               />
@@ -223,7 +226,7 @@ export function BookingsView({
             return (
               <article
                 key={booking.id}
-                className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 sm:p-5 space-y-3.5 flex flex-col justify-between shadow-md shadow-black/10"
+                className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 sm:p-5 space-y-3.5 flex flex-col justify-between shadow-md shadow-black/10"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -237,7 +240,7 @@ export function BookingsView({
                           triggerHaptic(6);
                           setVoucherTarget(booking);
                         }}
-                        className="min-h-[30px] px-2.5 rounded-lg border border-white/15 bg-[var(--eh-bg)]/60 text-[11px] font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer"
+                        className="min-h-[30px] px-2.5 rounded-lg border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-bg)]/60 text-[11px] font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer"
                       >
                         Voucher
                       </button>
@@ -430,8 +433,8 @@ export function BookingsView({
       >
         {voucherTarget && (
           <div className="space-y-4 text-sm">
-            <div className="rounded-2xl border border-white/15 bg-[var(--eh-bg)]/80 p-5 space-y-3.5 shadow-sm">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="rounded-2xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-bg)]/80 p-5 space-y-3.5 shadow-sm">
+              <div className="flex items-center justify-between border-b border-[var(--eh-glass-border)] pb-3">
                 <div>
                   <p className="text-xs font-semibold text-[var(--eh-brand)] tracking-wider uppercase">
                     EventHub PH · Zamboanga Peninsula
@@ -440,7 +443,7 @@ export function BookingsView({
                     {voucherTarget.supplierName}
                   </h3>
                 </div>
-                <div className="w-12 h-12 rounded-xl bg-[var(--eh-card)] border border-white/15 flex items-center justify-center font-mono text-xs font-bold text-[var(--eh-ink)]">
+                <div className="w-12 h-12 rounded-xl bg-[var(--eh-card)] border border-[var(--eh-glass-border-prominent)] flex items-center justify-center font-mono text-xs font-bold text-[var(--eh-ink)]">
                   QR
                 </div>
               </div>
@@ -468,7 +471,7 @@ export function BookingsView({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-white/10 space-y-1.5 text-xs">
+              <div className="pt-2 border-t border-[var(--eh-glass-border)] space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--eh-mute)]">Package</span>
                   <span className="font-semibold text-[var(--eh-ink)]">{voucherTarget.packageName}</span>
@@ -487,7 +490,7 @@ export function BookingsView({
                 </div>
               </div>
 
-              <p className="text-[11px] text-[var(--eh-mute)] pt-2 leading-relaxed border-t border-white/10">
+              <p className="text-[11px] text-[var(--eh-mute)] pt-2 leading-relaxed border-t border-[var(--eh-glass-border)]">
                 This voucher guarantees date reservation security under EventHub PH decline protection terms. Present this QR ref or code to {voucherTarget.supplierName} on event day.
               </p>
             </div>
@@ -499,7 +502,7 @@ export function BookingsView({
                   triggerHaptic(6);
                   window.print();
                 }}
-                className="flex-1 min-h-[44px] rounded-xl border border-white/15 bg-[var(--eh-card)]/75 text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer"
+                className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)]/75 text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer"
               >
                 Print voucher
               </button>
@@ -541,7 +544,7 @@ export function MessagesView({ threads, onOpenThread }: MessagesViewProps) {
                 triggerHaptic(6);
                 onOpenThread(thread.supplierId, thread.id);
               }}
-              className="w-full text-left rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 hover:border-white/25 active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10"
+              className="w-full text-left rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 hover:border-[var(--eh-glass-border-hover)] active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-[var(--eh-ink)]">{thread.supplierName}</h2>
@@ -551,7 +554,7 @@ export function MessagesView({ threads, onOpenThread }: MessagesViewProps) {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
+        <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
           <p className="text-sm text-[var(--eh-mute)]">Message a supplier from their profile.</p>
         </div>
       )}
@@ -598,7 +601,7 @@ export function ChatView({
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col h-[calc(100dvh-7.5rem)] md:h-[calc(100vh-9rem)]">
-      <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+      <div className="flex items-center gap-3 pb-4 border-b border-[var(--eh-glass-border)]">
         <button
           type="button"
           onClick={() => {
@@ -606,7 +609,7 @@ export function ChatView({
             onBack();
           }}
           aria-label="Back"
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer shadow-sm"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer shadow-sm"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -625,7 +628,7 @@ export function ChatView({
                 className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                   isMine
                     ? 'ml-auto bg-[var(--eh-brand)] text-white shadow-sm'
-                    : 'mr-auto bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-white/10 text-[var(--eh-ink)] shadow-sm'
+                    : 'mr-auto bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border)] text-[var(--eh-ink)] shadow-sm'
                 }`}
               >
                 {msg.text}
@@ -638,14 +641,14 @@ export function ChatView({
 
       <form
         onSubmit={handleSubmit}
-        className="pt-3 pb-safe border-t border-white/10 flex items-center gap-2.5"
+        className="pt-3 pb-safe border-t border-[var(--eh-glass-border)] flex items-center gap-2.5"
       >
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Write a message"
           aria-label="Message"
-          className="flex-1 min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-white/20 shadow-sm"
+          className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] shadow-sm"
         />
         <button
           type="submit"

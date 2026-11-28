@@ -59,7 +59,7 @@ export function SpringSheet({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`w-full ${maxWidthClass} bg-[var(--eh-card)]/85 backdrop-blur-[20px] border border-white/15 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe shadow-2xl max-h-[88vh] flex flex-col`}
+            className={`w-full ${maxWidthClass} bg-[var(--eh-card)]/85 backdrop-blur-[20px] border border-[var(--eh-glass-border-prominent)] rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe shadow-2xl max-h-[88vh] flex flex-col`}
           >
             {/* Mobile drag handle */}
             <div className="sm:hidden flex justify-center pb-2 -mt-1">

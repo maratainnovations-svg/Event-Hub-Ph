@@ -105,21 +105,21 @@ export function AuthGate({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 py-6 sm:px-6">
-      <div className="w-full max-w-2xl mx-auto flex justify-end">
+    <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 py-6 sm:px-6 relative overflow-hidden">
+      <div className="w-full max-w-2xl mx-auto flex justify-end relative z-10">
         <button
           type="button"
           onClick={onToggleTheme}
           aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-ink)] hover:opacity-85 transition-opacity cursor-pointer"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] transition-all cursor-pointer shadow-sm"
         >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          {isDark ? <Sun className="w-4 h-4 text-[var(--eh-sun)]" /> : <Moon className="w-4 h-4" />}
         </button>
       </div>
 
-      <main className="w-full max-w-md mx-auto my-auto py-6">
+      <main className="w-full max-w-md mx-auto my-auto py-6 relative z-10">
         {step === 'gate' && (
-          <div className="bg-[var(--eh-card)] border border-[var(--eh-line)] rounded-3xl px-6 py-10 sm:px-8 text-center">
+          <div className="bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] rounded-3xl px-6 py-10 sm:px-8 text-center shadow-xl shadow-black/5 dark:shadow-black/30">
             <div className="flex justify-center">
               <BrandLogo size="lg" />
             </div>
@@ -134,7 +134,7 @@ export function AuthGate({
                   type="button"
                   disabled={authBusy}
                   onClick={() => onGoogleSignIn('in')}
-                  className="mt-7 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] hover:opacity-90 text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-opacity disabled:opacity-50 cursor-pointer"
+                  className="mt-7 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {GoogleIcon}
                   <span className="whitespace-nowrap">{authBusy ? 'Signing in...' : 'Sign in with Google'}</span>
@@ -150,7 +150,7 @@ export function AuthGate({
                 <button
                   type="button"
                   onClick={() => setViewMode('up')}
-                  className="mt-2 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer"
+                  className="mt-2 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer shadow-md shadow-[var(--eh-brand)]/20"
                 >
                   Create an account
                 </button>
@@ -159,7 +159,7 @@ export function AuthGate({
                   Sign in is required to browse, message suppliers and send booking requests.
                 </p>
 
-                <div className="mt-10 pt-5 border-t border-[var(--eh-line)] text-sm text-[var(--eh-mute)]">
+                <div className="mt-10 pt-5 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
                   Offer event services?{' '}
                   <button
                     type="button"
@@ -183,7 +183,7 @@ export function AuthGate({
                   type="button"
                   disabled={authBusy}
                   onClick={() => onGoogleSignIn('up')}
-                  className="mt-6 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] hover:opacity-90 text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-opacity disabled:opacity-50 cursor-pointer"
+                  className="mt-6 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {GoogleIcon}
                   <span className="whitespace-nowrap">{authBusy ? 'Connecting...' : 'Sign up with Google'}</span>
@@ -195,7 +195,7 @@ export function AuthGate({
                   </p>
                 )}
 
-                <div className="mt-8 pt-5 border-t border-[var(--eh-line)] text-sm text-[var(--eh-mute)]">
+                <div className="mt-8 pt-5 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
                   Already have an account?{' '}
                   <button
                     type="button"
@@ -211,7 +211,7 @@ export function AuthGate({
         )}
 
         {step === 'terms' && (
-          <div className="bg-[var(--eh-card)] border border-[var(--eh-line)] rounded-3xl p-6 sm:p-7">
+          <div className="bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] rounded-3xl p-6 sm:p-7 shadow-xl shadow-black/5 dark:shadow-black/30">
             <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Terms and Conditions</h1>
             <p className="mt-1 text-sm text-[var(--eh-mute)]">
               Please read and accept to continue to EventHub PH.
@@ -317,7 +317,7 @@ export function AuthGate({
         )}
 
         {step === 'id' && (
-          <div className="bg-[var(--eh-card)] border border-[var(--eh-line)] rounded-3xl p-6 sm:p-7">
+          <div className="bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] rounded-3xl p-6 sm:p-7 shadow-xl shadow-black/5 dark:shadow-black/30">
             <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Verify your ID</h1>
             <p className="mt-1 text-sm text-[var(--eh-mute)] leading-relaxed">
               Upload a valid Philippine government ID that hasn’t expired. The name must match your Google account

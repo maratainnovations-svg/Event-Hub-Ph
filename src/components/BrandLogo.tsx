@@ -8,68 +8,89 @@ export function BrandLogo({ size = 'sm' }: BrandLogoProps) {
 
   return (
     <span className="inline-flex items-center whitespace-nowrap shrink-0 select-none">
-      {/* Light mode wordmark SVG matching EventHub PH editorial palette (#1C1917 + #A82848) */}
+      {/* Light mode wordmark SVG matching the dark mode EventHub PH brand asset */}
       <svg
-        viewBox="0 0 360 88"
+        viewBox="0 0 430 118"
         className={`${heightClass} w-auto dark:hidden`}
         role="img"
         aria-label="EventHub PH"
       >
+        {/* Bottom-left to top-right pink swoosh framing EventHub without crossing the text */}
         <path
-          d="M16 74 C60 82, 130 62, 188 30 C216 14, 240 8, 258 14 C236 18, 210 28, 178 46 C116 78, 52 86, 16 74 Z"
-          fill="#A82848"
+          d="M12 88 C62 110, 146 104, 206 82 C136 108, 48 118, 8 92 C2 88, 12 72, 46 58 C24 72, 10 82, 12 88 Z"
+          fill="#F02678"
         />
+        <path
+          d="M158 38 C214 14, 272 6, 304 18 C318 24, 314 38, 294 44 C306 34, 304 24, 286 22 C252 18, 204 26, 158 38 Z"
+          fill="#F02678"
+        />
+
+        {/* Bold italic modern sans-serif wordmark */}
         <text
-          x="32"
-          y="60"
-          fontFamily="'Fraunces', Georgia, serif"
-          fontWeight="600"
+          x="36"
+          y="82"
+          fontFamily="'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif"
+          fontWeight="800"
           fontStyle="italic"
-          fontSize="44"
-          fill="#1C1917"
+          fontSize="52"
+          letterSpacing="-1.5"
+          fill="#14181F"
         >
           Event
         </text>
         <text
-          x="156"
-          y="60"
-          fontFamily="'Fraunces', Georgia, serif"
-          fontWeight="700"
-          fontSize="44"
-          fill="#A82848"
+          x="182"
+          y="82"
+          fontFamily="'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif"
+          fontWeight="800"
+          fontStyle="italic"
+          fontSize="52"
+          letterSpacing="-1.5"
+          fill="#F02678"
         >
           Hub
         </text>
         <text
-          x="252"
-          y="60"
-          fontFamily="'Fraunces', Georgia, serif"
-          fontWeight="600"
+          x="302"
+          y="82"
+          fontFamily="'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif"
+          fontWeight="800"
           fontStyle="italic"
-          fontSize="26"
-          fill="#1C1917"
+          fontSize="28"
+          letterSpacing="0.5"
+          fill="#14181F"
         >
           PH
         </text>
-        {/* Minimal calendar emblem */}
+
+        {/* Calendar emblem matching dark mode asset */}
         <rect
-          x="266"
-          y="6"
-          width="46"
-          height="32"
-          rx="6"
+          x="318"
+          y="10"
+          width="62"
+          height="42"
+          rx="8"
           fill="none"
-          stroke="#1C1917"
-          strokeWidth="3.2"
+          stroke="#14181F"
+          strokeWidth="3.8"
+          transform="rotate(8 349 31)"
         />
-        <line x1="278" y1="2" x2="278" y2="10" stroke="#1C1917" strokeWidth="3.2" strokeLinecap="round" />
-        <line x1="300" y1="2" x2="300" y2="10" stroke="#1C1917" strokeWidth="3.2" strokeLinecap="round" />
-        <rect x="275" y="16" width="7" height="6" rx="1.5" fill="#A82848" />
-        <rect x="286" y="16" width="7" height="6" rx="1.5" fill="#A82848" />
-        <rect x="297" y="16" width="7" height="6" rx="1.5" fill="#A82848" />
-        <rect x="275" y="25" width="7" height="6" rx="1.5" fill="#A82848" />
-        <rect x="286" y="25" width="7" height="6" rx="1.5" fill="#A82848" />
-        <path d="M332 10 L335 20 L345 23 L335 26 L332 36 L329 26 L319 23 L329 20 Z" fill="#A82848" />
+        <line x1="335" y1="4" x2="334" y2="14" stroke="#14181F" strokeWidth="4.2" strokeLinecap="round" />
+        <line x1="365" y1="8" x2="364" y2="18" stroke="#14181F" strokeWidth="4.2" strokeLinecap="round" />
+        <g transform="rotate(8 349 31)">
+          <path d="M329 22 L338 22 L338 29 L329 29 Z" fill="#F02678" />
+          <rect x="344" y="21" width="10" height="8" rx="2" fill="#F02678" />
+          <rect x="359" y="21" width="10" height="8" rx="2" fill="#F02678" />
+          <rect x="329" y="33" width="10" height="8" rx="2" fill="#F02678" />
+          <rect x="344" y="33" width="10" height="8" rx="2" fill="#F02678" />
+          <rect x="359" y="33" width="10" height="8" rx="2" fill="#F02678" />
+        </g>
+
+        {/* 4-point sparkle star */}
+        <path
+          d="M405 18 L409 30 L421 34 L409 38 L405 50 L401 38 L389 34 L401 30 Z"
+          fill="#F02678"
+        />
       </svg>
 
       {/* Dark mode brand asset provided by user */}

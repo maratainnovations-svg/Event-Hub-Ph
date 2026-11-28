@@ -8,6 +8,7 @@ interface BookingFlowViewProps {
   supplier: Supplier;
   initialPackageIndex?: number;
   existingBookings?: Booking[];
+  hidePricing?: boolean;
   onCancel: () => void;
   onSubmitBooking: (payload: {
     packageIndex: number;
@@ -41,6 +42,7 @@ export function BookingFlowView({
   supplier,
   initialPackageIndex,
   existingBookings = [],
+  hidePricing = false,
   onCancel,
   onSubmitBooking,
 }: BookingFlowViewProps) {
@@ -114,6 +116,26 @@ export function BookingFlowView({
     }
   };
 
+  if (hidePricing) {
+    return (
+      <div className="max-w-md mx-auto py-12 text-center space-y-4">
+        <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-6 space-y-3 shadow-md shadow-black/10">
+          <h1 className="text-lg font-bold text-[var(--eh-ink)]">Competitor pricing hidden</h1>
+          <p className="text-sm text-[var(--eh-mute)]">
+            Supplier accounts can only view other suppliers’ star ratings, reviews, and inclusions.
+          </p>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[44px] w-full rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2 cursor-pointer"
+          >
+            Back to supplier profile
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto space-y-5 pb-10 pb-safe">
       <div className="flex items-center gap-3">
@@ -121,7 +143,7 @@ export function BookingFlowView({
           type="button"
           onClick={handleBack}
           aria-label="Back"
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer hover:border-white/20"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -164,7 +186,7 @@ export function BookingFlowView({
                   className={`w-full text-left rounded-2xl border-2 p-4 transition-all active:scale-[0.99] cursor-pointer backdrop-blur-[16px] ${
                     selected
                       ? 'border-[var(--eh-brand)] bg-[var(--eh-card)]/90 shadow-md shadow-[var(--eh-brand)]/10'
-                      : 'border-white/10 bg-[var(--eh-card)]/75 hover:border-white/20'
+                      : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4">
@@ -212,7 +234,7 @@ export function BookingFlowView({
                   setMonthOffset((m) => Math.max(0, m - 1));
                 }}
                 aria-label="Previous month"
-                className="w-9 h-9 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-white/20"
+                className="w-9 h-9 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -227,14 +249,14 @@ export function BookingFlowView({
                   setMonthOffset((m) => Math.min(maxMonthsAhead, m + 1));
                 }}
                 aria-label="Next month"
-                className="w-9 h-9 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-white/20"
+                className="w-9 h-9 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
 
-          <div className="bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-white/10 rounded-2xl p-4 shadow-md shadow-black/10">
+          <div className="bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-[var(--eh-glass-border)] rounded-2xl p-4 shadow-md shadow-black/10">
             <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--eh-mute)] mb-2">
               {'SMTWTFS'.split('').map((d, idx) => (
                 <span key={`${d}-${idx}`}>{d}</span>
@@ -271,10 +293,10 @@ export function BookingFlowView({
                     }}
                     className={`aspect-square min-h-[40px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
                       taken
-                        ? 'opacity-35 line-through cursor-not-allowed border-white/5 bg-[var(--eh-bg)]/40 text-[var(--eh-mute)]'
+                        ? 'opacity-35 line-through cursor-not-allowed border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/40 text-[var(--eh-mute)]'
                         : selected
                         ? 'bg-[var(--eh-brand)] border-[var(--eh-brand)] text-white active:scale-95 cursor-pointer shadow-md shadow-[var(--eh-brand)]/25'
-                        : 'border-white/10 bg-[var(--eh-bg)]/60 text-[var(--eh-ink)] hover:border-[var(--eh-brand)] active:scale-95 cursor-pointer'
+                        : 'border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/60 text-[var(--eh-ink)] hover:border-[var(--eh-brand)] active:scale-95 cursor-pointer'
                     }`}
                   >
                     {day}
@@ -300,7 +322,7 @@ export function BookingFlowView({
                     className={`min-h-[44px] px-4 py-2 rounded-xl border text-sm font-medium active:scale-95 transition-all cursor-pointer ${
                       selected
                         ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-                        : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+                        : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
                     }`}
                   >
                     {time}
@@ -338,7 +360,7 @@ export function BookingFlowView({
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
                 placeholder="e.g. Dipolog Garden Resort"
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
               />
             </div>
 
@@ -354,7 +376,7 @@ export function BookingFlowView({
                 value={guests}
                 onChange={(e) => setGuests(e.target.value)}
                 placeholder="100"
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
               />
             </div>
 
@@ -367,12 +389,12 @@ export function BookingFlowView({
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+                className="w-full rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
               />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
+          <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
             <div className="flex items-center justify-between font-bold text-[var(--eh-ink)]">
               <span>{selectedPkg.name}</span>
               <span className="tabular-nums">{formatPhp(selectedPkg.price)}</span>
@@ -380,7 +402,7 @@ export function BookingFlowView({
             <p className="text-[var(--eh-mute)]">
               {pickedDateLabel} · {eventTime}
             </p>
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+            <div className="pt-2 border-t border-[var(--eh-glass-border)] flex items-center justify-between">
               <span>Reservation deposit (5%)</span>
               <strong className="tabular-nums">{formatPhp(depositAmount)}</strong>
             </div>
@@ -411,7 +433,7 @@ export function BookingFlowView({
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-[var(--eh-ink)]">Pay reservation deposit</h2>
 
-          <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
+          <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
             <div className="flex items-center justify-between font-bold text-[var(--eh-ink)]">
               <span>{selectedPkg.name}</span>
               <span className="tabular-nums">{formatPhp(selectedPkg.price)}</span>
@@ -436,7 +458,7 @@ export function BookingFlowView({
                   className={`w-full min-h-[48px] text-left rounded-2xl border-2 px-4 py-3 text-sm font-semibold active:scale-[0.99] transition-all cursor-pointer backdrop-blur-[16px] ${
                     selected
                       ? 'border-[var(--eh-brand)] bg-[var(--eh-card)]/90 text-[var(--eh-ink)] shadow-md shadow-[var(--eh-brand)]/10'
-                      : 'border-white/10 bg-[var(--eh-card)]/75 text-[var(--eh-ink)] hover:border-white/20'
+                      : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)]'
                   }`}
                 >
                   {method}
@@ -506,7 +528,7 @@ export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: Book
             triggerHaptic(6);
             onBrowse();
           }}
-          className="flex-1 min-h-[46px] rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer hover:border-white/20"
+          className="flex-1 min-h-[46px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           Keep browsing
         </button>

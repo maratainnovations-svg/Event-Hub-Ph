@@ -218,7 +218,7 @@ export function SupplierDashboard({
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[42px] px-4 py-2 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-white/20"
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           {previewOnly ? 'Exit preview' : 'Back to Explore'}
         </button>
@@ -234,7 +234,7 @@ export function SupplierDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'requests'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Bookings{pendingBookingsCount > 0 ? ` (${pendingBookingsCount})` : ''}
@@ -247,7 +247,7 @@ export function SupplierDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'messages'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Messages{supplierThreads.length > 0 ? ` (${supplierThreads.length})` : ''}
@@ -260,7 +260,7 @@ export function SupplierDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'calendar'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Calendar
@@ -273,7 +273,7 @@ export function SupplierDashboard({
           className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'packages'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
-              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
           Packages & Media
@@ -284,7 +284,7 @@ export function SupplierDashboard({
       {tab === 'requests' && (
         <div className="space-y-4">
           {incomingBookings.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-md shadow-black/10">
+            <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-md shadow-black/10">
               <p className="text-sm text-[var(--eh-mute)]">
                 No incoming booking requests yet. New client requests will appear here.
               </p>
@@ -305,7 +305,7 @@ export function SupplierDashboard({
                 return (
                   <article
                     key={booking.id}
-                    className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-5 space-y-3 flex flex-col justify-between shadow-md shadow-black/10 hover:border-white/20 transition-all"
+                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-5 space-y-3 flex flex-col justify-between shadow-md shadow-black/10 hover:border-[var(--eh-glass-border-hover)] transition-all"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">

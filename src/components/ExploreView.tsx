@@ -56,6 +56,8 @@ interface ExploreViewProps {
   existingBookings?: Booking[];
   categories: readonly string[];
   favorites: Set<string>;
+  isSupplierViewer?: boolean;
+  shouldHidePricing?: (supplier: Supplier) => boolean;
   query: string;
   onQueryChange: (q: string) => void;
   filterOpen: boolean;
@@ -162,6 +164,8 @@ export function ExploreView({
   existingBookings = [],
   categories,
   favorites,
+  isSupplierViewer = false,
+  shouldHidePricing,
   query,
   onQueryChange,
   filterOpen,
@@ -183,13 +187,19 @@ export function ExploreView({
   const carouselRef = useRef<HTMLDivElement>(null);
   const todayIso = useMemo(() => getTodayIso(), []);
 
+  const effectivePriceRange = isSupplierViewer ? 'all' : filters.priceRange;
+  const effectiveSortBy =
+    isSupplierViewer && (filters.sortBy === 'price_asc' || filters.sortBy === 'price_desc')
+      ? 'recommended'
+      : filters.sortBy;
+
   const activeFilterCount =
     (category !== 'All' ? 1 : 0) +
     (filters.town !== 'All' ? 1 : 0) +
-    (filters.priceRange !== 'all' ? 1 : 0) +
+    (effectivePriceRange !== 'all' ? 1 : 0) +
     (filters.minRating > 0 ? 1 : 0) +
     (filters.eventDate ? 1 : 0) +
-    (filters.sortBy !== 'recommended' ? 1 : 0) +
+    (effectiveSortBy !== 'recommended' ? 1 : 0) +
     (filters.verifiedOnly ? 1 : 0);
 
   const selectedDateParts = useMemo(() => {
@@ -237,7 +247,7 @@ export function ExploreView({
         !normalizedQuery ||
         `${s.name} ${s.categories} ${s.city}`.toLowerCase().includes(normalizedQuery);
       const townOk = matchesLocation(s.city, filters.town);
-      const priceOk = matchesPriceRange(s, filters.priceRange);
+      const priceOk = matchesPriceRange(s, effectivePriceRange);
       const rateOk = stats.rating >= filters.minRating;
       const verifiedOk = !filters.verifiedOnly || s.isActive;
 
@@ -255,7 +265,7 @@ export function ExploreView({
       return catOk && qOk && townOk && priceOk && rateOk && verifiedOk && dateOk;
     });
 
-    if (filters.sortBy === 'recommended') return matched;
+    if (effectiveSortBy === 'recommended') return matched;
 
     const getMinPrice = (s: Supplier) =>
       s.packages.length ? Math.min(...s.packages.map((p) => p.price)) : Number.MAX_SAFE_INTEGER;
@@ -263,7 +273,7 @@ export function ExploreView({
     return [...matched].sort((a, b) => {
       const statsA = getRatingStats(a);
       const statsB = getRatingStats(b);
-      switch (filters.sortBy) {
+      switch (effectiveSortBy) {
         case 'price_asc':
           return getMinPrice(a) - getMinPrice(b);
         case 'price_desc':
@@ -281,7 +291,11 @@ export function ExploreView({
     getRatingStats,
     category,
     normalizedQuery,
-    filters,
+    filters.town,
+    filters.minRating,
+    filters.verifiedOnly,
+    effectivePriceRange,
+    effectiveSortBy,
     selectedDateParts,
     unavailableSupplierIdsForDate,
   ]);
@@ -309,11 +323,11 @@ export function ExploreView({
         onClear: () => onFiltersChange({ ...filters, eventDate: '' }),
       });
     }
-    if (filters.priceRange !== 'all') {
-      const match = PRICE_RANGE_OPTIONS.find((p) => p.value === filters.priceRange);
+    if (effectivePriceRange !== 'all') {
+      const match = PRICE_RANGE_OPTIONS.find((p) => p.value === effectivePriceRange);
       chips.push({
         key: 'price',
-        label: match?.shortLabel || filters.priceRange,
+        label: match?.shortLabel || effectivePriceRange,
         onClear: () => onFiltersChange({ ...filters, priceRange: 'all' }),
       });
     }
@@ -331,8 +345,8 @@ export function ExploreView({
         onClear: () => onFiltersChange({ ...filters, verifiedOnly: false }),
       });
     }
-    if (filters.sortBy !== 'recommended') {
-      const sortLabel = SORT_OPTIONS.find((o) => o.value === filters.sortBy)?.label || filters.sortBy;
+    if (effectiveSortBy !== 'recommended') {
+      const sortLabel = SORT_OPTIONS.find((o) => o.value === effectiveSortBy)?.label || effectiveSortBy;
       chips.push({
         key: 'sort',
         label: sortLabel,
@@ -340,7 +354,7 @@ export function ExploreView({
       });
     }
     return chips;
-  }, [category, filters, onCategoryChange, onFiltersChange]);
+  }, [category, filters, effectivePriceRange, effectiveSortBy, onCategoryChange, onFiltersChange]);
 
   const filteredLocationGroups = useMemo(() => {
     const q = locationSearch
@@ -454,7 +468,7 @@ export function ExploreView({
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder="Search name, service, city or province"
               aria-label="Search suppliers"
-              className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] pl-10 pr-3.5 py-2.5 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-white/20 shadow-sm"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] pl-10 pr-3.5 py-2.5 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] shadow-sm"
             />
           </div>
           <button
@@ -463,7 +477,7 @@ export function ExploreView({
             className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer backdrop-blur-[16px] shadow-sm ${
               activeFilterCount > 0
                 ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/15 text-[var(--eh-ink)]'
-                : 'border-white/10 bg-[var(--eh-card)]/70 text-[var(--eh-ink)] hover:border-white/20'
+                : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)]'
             }`}
           >
             <SlidersHorizontal strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
@@ -486,7 +500,7 @@ export function ExploreView({
                 triggerHaptic(6);
                 chip.onClear();
               }}
-              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] hover:border-white/25 px-3 py-1 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all shadow-sm"
+              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] px-3 py-1 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all shadow-sm"
             >
               <span>{chip.label}</span>
               <X strokeWidth={1.75} className="w-3.5 h-3.5 text-[var(--eh-mute)]" />
@@ -519,7 +533,7 @@ export function ExploreView({
                 triggerHaptic(8);
                 onCategoryChange(banner.categoryTarget);
               }}
-              className="relative w-full md:w-[calc(50%-6px)] lg:w-[calc(33.333%-8px)] shrink-0 snap-start aspect-[16/6.4] sm:aspect-[16/8] rounded-2xl overflow-hidden border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
+              className="relative w-full md:w-[calc(50%-6px)] lg:w-[calc(33.333%-8px)] shrink-0 snap-start aspect-[16/6.4] sm:aspect-[16/8] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
             >
               <img
                 src={banner.image}
@@ -582,7 +596,7 @@ export function ExploreView({
                   className={`w-11 h-11 rounded-[14px] border backdrop-blur-[16px] flex items-center justify-center transition-all ${
                     active
                       ? 'bg-[var(--eh-cat-active-bg)]/80 border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-sm'
-                      : 'bg-[var(--eh-cat-bg)]/75 border-white/10 text-[var(--eh-cat-icon)] group-hover:border-white/20'
+                      : 'bg-[var(--eh-cat-bg)]/75 border-[var(--eh-glass-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
                   }`}
                 >
                   <Icon className="w-6 h-6" />
@@ -614,6 +628,7 @@ export function ExploreView({
                 isSaved={favorites.has(supplier.id)}
                 rating={stats.rating}
                 reviewCount={stats.reviewCount}
+                hidePricing={shouldHidePricing?.(supplier)}
                 onOpen={onOpenSupplier}
                 onToggleSave={onToggleFavorite}
               />
@@ -621,9 +636,9 @@ export function ExploreView({
           })}
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
+        <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
           <p className="text-sm text-[var(--eh-mute)]">
-            No suppliers match your current filters. Try another town, date, or budget range.
+            No suppliers match your current filters. Try another town, date, or category.
           </p>
           {(activeFilterCount > 0 || normalizedQuery.length > 0) && (
             <button
@@ -632,7 +647,7 @@ export function ExploreView({
                 onQueryChange('');
                 handleResetAll();
               }}
-              className="mt-4 min-h-[42px] inline-flex items-center justify-center rounded-xl border border-white/10 bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
+              className="mt-4 min-h-[42px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
             >
               Clear filters
             </button>
@@ -661,7 +676,7 @@ export function ExploreView({
             <button
               type="button"
               onClick={() => openLocationPicker(true)}
-              className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] hover:border-white/20 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <MapPin strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)] shrink-0" />
@@ -680,7 +695,7 @@ export function ExploreView({
                 id="filter-service"
                 value={category}
                 onChange={(e) => onCategoryChange(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -706,7 +721,7 @@ export function ExploreView({
                     min={todayIso}
                     value={filters.eventDate}
                     onChange={(e) => onFiltersChange({ ...filters, eventDate: e.target.value })}
-                    className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] pl-9 pr-3 py-2 text-sm text-[var(--eh-ink)] tabular-nums"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] pl-9 pr-3 py-2 text-sm text-[var(--eh-ink)] tabular-nums"
                   />
                 </div>
                 {filters.eventDate && (
@@ -714,7 +729,7 @@ export function ExploreView({
                     type="button"
                     onClick={() => onFiltersChange({ ...filters, eventDate: '' })}
                     aria-label="Clear event date"
-                    className="min-h-[44px] px-2.5 rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 text-xs font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+                    className="min-h-[44px] px-2.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 text-xs font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
                   >
                     Clear
                   </button>
@@ -723,26 +738,28 @@ export function ExploreView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="filter-price" className="block text-sm text-[var(--eh-mute)] mb-1.5">
-                Package budget
-              </label>
-              <select
-                id="filter-price"
-                value={filters.priceRange}
-                onChange={(e) =>
-                  onFiltersChange({ ...filters, priceRange: e.target.value as PriceRangeKey })
-                }
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
-              >
-                {PRICE_RANGE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className={`grid grid-cols-1 ${isSupplierViewer ? '' : 'sm:grid-cols-2'} gap-3`}>
+            {!isSupplierViewer && (
+              <div>
+                <label htmlFor="filter-price" className="block text-sm text-[var(--eh-mute)] mb-1.5">
+                  Package budget
+                </label>
+                <select
+                  id="filter-price"
+                  value={filters.priceRange}
+                  onChange={(e) =>
+                    onFiltersChange({ ...filters, priceRange: e.target.value as PriceRangeKey })
+                  }
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+                >
+                  {PRICE_RANGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label htmlFor="filter-rating" className="block text-sm text-[var(--eh-mute)] mb-1.5">
@@ -752,7 +769,7 @@ export function ExploreView({
                 id="filter-rating"
                 value={filters.minRating}
                 onChange={(e) => onFiltersChange({ ...filters, minRating: Number(e.target.value) })}
-                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
               >
                 <option value={0}>Any rating</option>
                 <option value={4.5}>4.5★ and up</option>
@@ -767,11 +784,13 @@ export function ExploreView({
             </label>
             <select
               id="filter-sort"
-              value={filters.sortBy}
+              value={effectiveSortBy}
               onChange={(e) => onFiltersChange({ ...filters, sortBy: e.target.value as SortOption })}
-              className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
             >
-              {SORT_OPTIONS.map((opt) => (
+              {SORT_OPTIONS.filter(
+                (opt) => !isSupplierViewer || (opt.value !== 'price_asc' && opt.value !== 'price_desc')
+              ).map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -790,7 +809,7 @@ export function ExploreView({
             className={`w-full min-h-[48px] flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
               filters.verifiedOnly
                 ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/15 backdrop-blur-[16px]'
-                : 'border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px]'
+                : 'border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">

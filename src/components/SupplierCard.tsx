@@ -9,6 +9,7 @@ interface SupplierCardProps {
   isSaved: boolean;
   rating: number;
   reviewCount: number;
+  hidePricing?: boolean;
   onOpen: (supplierId: string) => void;
   onToggleSave: (supplierId: string) => void;
 }
@@ -18,6 +19,7 @@ export function SupplierCard({
   isSaved,
   rating,
   reviewCount,
+  hidePricing = false,
   onOpen,
   onToggleSave,
 }: SupplierCardProps) {
@@ -30,7 +32,7 @@ export function SupplierCard({
     .join('');
 
   return (
-    <article className="group bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-white/10 rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/25 active:scale-[0.98] flex flex-col shadow-md shadow-black/10">
+    <article className="group bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-[var(--eh-glass-border)] rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--eh-glass-border-hover)] hover:shadow-xl hover:shadow-black/25 active:scale-[0.98] flex flex-col shadow-md shadow-black/10">
       <div className="relative aspect-[16/11] sm:aspect-[4/3] w-full overflow-hidden bg-[var(--eh-elevated)]">
         <button
           type="button"
@@ -103,15 +105,17 @@ export function SupplierCard({
           </p>
         </div>
 
-        <div className="pt-1.5 sm:pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+        <div className="pt-1.5 sm:pt-2 border-t border-[var(--eh-glass-border)] flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 tabular-nums text-[11px] sm:text-xs text-[var(--eh-ink)] font-medium whitespace-nowrap">
             <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--eh-sun)] fill-[var(--eh-sun)] shrink-0" />
             <span>{rating.toFixed(1)}</span>
             <span className="text-[var(--eh-mute)] font-normal">({reviewCount})</span>
           </span>
-          <span className="font-semibold tabular-nums text-[13px] sm:text-[15px] text-[var(--eh-accent)] whitespace-nowrap">
-            {formatPhp(startingPrice)}
-          </span>
+          {!hidePricing && (
+            <span className="font-semibold tabular-nums text-[13px] sm:text-[15px] text-[var(--eh-accent)] whitespace-nowrap">
+              {formatPhp(startingPrice)}
+            </span>
+          )}
         </div>
       </button>
     </article>

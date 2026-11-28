@@ -25,8 +25,10 @@
   --eh-glass-card: rgba(255, 255, 255, 0.78);
   --eh-glass-nav: rgba(246, 247, 249, 0.82);
   --eh-glass-sheet: rgba(255, 255, 255, 0.90);
-  --eh-glass-border: rgba(255, 255, 255, 0.65);
-  --eh-glass-border-prominent: rgba(255, 255, 255, 0.85);
+  --eh-glass-border: rgba(20, 24, 31, 0.09);
+  --eh-glass-border-prominent: rgba(20, 24, 31, 0.14);
+  --eh-glass-border-hover: rgba(20, 24, 31, 0.20);
+  --eh-glass-shadow: rgba(15, 23, 42, 0.08);
 }
 
 .dark {
@@ -53,8 +55,10 @@
   --eh-glass-card: rgba(23, 27, 34, 0.75);
   --eh-glass-nav: rgba(13, 15, 19, 0.82);
   --eh-glass-sheet: rgba(23, 27, 34, 0.88);
-  --eh-glass-border: rgba(255, 255, 255, 0.12);
-  --eh-glass-border-prominent: rgba(255, 255, 255, 0.18);
+  --eh-glass-border: rgba(255, 255, 255, 0.10);
+  --eh-glass-border-prominent: rgba(255, 255, 255, 0.16);
+  --eh-glass-border-hover: rgba(255, 255, 255, 0.22);
+  --eh-glass-shadow: rgba(0, 0, 0, 0.28);
 }
 
 @layer base {
@@ -79,7 +83,7 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--eh-glass-border);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px -2px var(--eh-glass-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .glass-nav {
@@ -87,7 +91,7 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-color: var(--eh-glass-border);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 20px -2px var(--eh-glass-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
 .glass-sheet {
@@ -95,7 +99,7 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--eh-glass-border-prominent);
-  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 48px -12px var(--eh-glass-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
 }
 
 .glass-panel {
@@ -103,7 +107,7 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--eh-glass-border);
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 16px -2px var(--eh-glass-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .pt-safe {

@@ -1494,7 +1494,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-white/15 px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1528,7 +1528,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-white/15 px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1584,6 +1584,15 @@ export default function App() {
     );
   }
 
+  const isSupplierViewer = Boolean(
+    !isAdmin &&
+      (isApprovedSupplier ||
+        (firebaseUser && suppliers.some((s) => s.ownerUid === firebaseUser.uid)))
+  );
+
+  const shouldHidePricing = (supplier: Supplier) =>
+    isSupplierViewer && supplier.ownerUid !== firebaseUser?.uid;
+
   const activeSupplier =
     view.kind === 'profile' ||
     view.kind === 'booking' ||
@@ -1595,10 +1604,16 @@ export default function App() {
   const exploreActiveFilterCount =
     (exploreCategory !== 'All' ? 1 : 0) +
     (exploreFilters.town !== 'All' ? 1 : 0) +
-    (exploreFilters.priceRange !== 'all' ? 1 : 0) +
+    (!isSupplierViewer && exploreFilters.priceRange !== 'all' ? 1 : 0) +
     (exploreFilters.minRating > 0 ? 1 : 0) +
     (exploreFilters.eventDate ? 1 : 0) +
-    (exploreFilters.sortBy !== 'recommended' ? 1 : 0) +
+    (exploreFilters.sortBy !== 'recommended' &&
+    !(
+      isSupplierViewer &&
+      (exploreFilters.sortBy === 'price_asc' || exploreFilters.sortBy === 'price_desc')
+    )
+      ? 1
+      : 0) +
     (exploreFilters.verifiedOnly ? 1 : 0);
 
   return (
@@ -1636,6 +1651,7 @@ export default function App() {
             reviews={reviewsBySupplier[activeSupplier.id] || []}
             mediaItems={combinedMediaItems}
             hasOpenReport={openReportedSupplierIds.has(activeSupplier.id)}
+            hidePricing={shouldHidePricing(activeSupplier)}
             onBack={() => setView({ kind: 'tab' })}
             onToggleSave={handleToggleFavorite}
             onStartBooking={(supplierId, initialPackageIndex) =>
@@ -1651,6 +1667,7 @@ export default function App() {
             supplier={activeSupplier}
             initialPackageIndex={view.initialPackageIndex}
             existingBookings={bookings}
+            hidePricing={shouldHidePricing(activeSupplier)}
             onCancel={() => setView({ kind: 'profile', supplierId: activeSupplier.id })}
             onSubmitBooking={(payload) => handleCreateBooking(activeSupplier, payload)}
           />
@@ -1679,6 +1696,7 @@ export default function App() {
             suppliers={suppliers}
             favorites={favoritesSet}
             getRatingStats={getRatingStats}
+            shouldHidePricing={shouldHidePricing}
             onOpenSupplier={(supplierId) => setView({ kind: 'profile', supplierId })}
             onToggleFavorite={handleToggleFavorite}
           />
@@ -1730,6 +1748,8 @@ export default function App() {
             existingBookings={bookings}
             categories={orderedCategories}
             favorites={favoritesSet}
+            isSupplierViewer={isSupplierViewer}
+            shouldHidePricing={shouldHidePricing}
             query={exploreQuery}
             onQueryChange={setExploreQuery}
             filterOpen={exploreFilterOpen}
@@ -1785,7 +1805,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-white/15 px-4 py-2.5 text-sm font-medium shadow-2xl whitespace-nowrap"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl whitespace-nowrap"
         >
           {toast}
         </div>
