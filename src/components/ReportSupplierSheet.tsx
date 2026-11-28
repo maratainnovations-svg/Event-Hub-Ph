@@ -84,7 +84,7 @@ export function ReportSupplierSheet({
                   triggerHaptic(6);
                   setReason(item);
                 }}
-                className={`w-full text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition-all active:scale-[0.99] cursor-pointer ${
+                className={`w-full min-h-[46px] text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition-all active:scale-[0.99] cursor-pointer ${
                   active
                     ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/10 text-[var(--eh-ink)]'
                     : 'border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] hover:border-[var(--eh-mute)]'
@@ -134,7 +134,7 @@ export function ReportSupplierSheet({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+          className="w-full min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
         >
           {submitting ? 'Submitting report...' : 'Submit report'}
         </button>

@@ -2,7 +2,7 @@
 // (/__/auth/* and /__/firebase/*) from YOUR domain by proxying them.
 // This keeps Google sign-in same-origin, which fixes
 // "Unable to process request due to missing initial state" on mobile.
-const FIREBASE_HOST = 'turnkey-scanner-pbpf3.firebaseapp.com';
+const FIREBASE_HOST = 'event-hub-ph.firebaseapp.com';
 
 export async function onRequest({ request }) {
   const url = new URL(request.url);

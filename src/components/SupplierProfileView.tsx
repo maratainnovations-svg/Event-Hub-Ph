@@ -137,7 +137,7 @@ export function SupplierProfileView({
   const selectedDeposit = selectedPackage ? Math.round(selectedPackage.price * 0.05) : 0;
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-6">
+    <div className="space-y-5 pb-24">
       <div className="flex items-center justify-between gap-4">
         <button
           type="button"
@@ -151,44 +151,29 @@ export function SupplierProfileView({
           <span>Back to suppliers</span>
         </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={hasOpenReport}
-            onClick={() => {
-              triggerHaptic(6);
-              onReportSupplier(supplier);
-            }}
-            aria-label={hasOpenReport ? `Report open for ${supplier.name}` : `Report ${supplier.name}`}
-            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all ${
-              hasOpenReport
-                ? 'border-[var(--eh-brand)]/40 bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] cursor-default'
-                : 'border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-mute)] hover:border-[var(--eh-brand)] hover:text-[var(--eh-brand)] active:scale-95 cursor-pointer'
-            }`}
-          >
-            <Flag className="w-4 h-4" strokeWidth={1.5} />
-            <span>{hasOpenReport ? 'Reported' : 'Report'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(8);
-              onToggleSave(supplier.id);
-            }}
-            aria-label={isSaved ? 'Remove from saved' : 'Save supplier'}
-            className="hidden lg:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-brand)] px-3 active:scale-95 transition-transform cursor-pointer"
-          >
-            <Heart className="w-5 h-5" fill={isSaved ? 'currentColor' : 'none'} />
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={hasOpenReport}
+          onClick={() => {
+            triggerHaptic(6);
+            onReportSupplier(supplier);
+          }}
+          aria-label={hasOpenReport ? `Report open for ${supplier.name}` : `Report ${supplier.name}`}
+          className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-all ${
+            hasOpenReport
+              ? 'border-[var(--eh-brand)]/40 bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] cursor-default'
+              : 'border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-mute)] hover:border-[var(--eh-brand)] hover:text-[var(--eh-brand)] active:scale-95 cursor-pointer'
+          }`}
+        >
+          <Flag className="w-4 h-4" strokeWidth={1.5} />
+          <span>{hasOpenReport ? 'Reported' : 'Report'}</span>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left column: Swipeable 120Hz media gallery, bio, packages, reviews */}
-        <div className="lg:col-span-8 space-y-6">
+      <div className="space-y-6">
+        <div className="space-y-5">
           <div className="rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] shadow-lg shadow-black/15">
-            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-[var(--eh-bg)] group">
+            <div className="relative aspect-[16/10] w-full bg-[var(--eh-bg)] group">
               {slides.length > 0 ? (
                 <>
                   <div
@@ -250,7 +235,7 @@ export function SupplierProfileView({
                     })}
                   </div>
 
-                  {/* Desktop carousel arrows */}
+                  {/* Carousel tap arrows */}
                   {slides.length > 1 && (
                     <>
                       <button
@@ -258,7 +243,7 @@ export function SupplierProfileView({
                         onClick={() => scrollToSlide(activeSlide - 1)}
                         disabled={activeSlide === 0}
                         aria-label="Previous photo"
-                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 text-white items-center justify-center opacity-0 group-hover:opacity-100 disabled:opacity-0 transition-opacity cursor-pointer"
+                        className="flex absolute left-2.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/50 text-white items-center justify-center disabled:opacity-0 transition-opacity cursor-pointer"
                       >
                         <ChevronLeft className="w-5 h-5" />
                       </button>
@@ -267,7 +252,7 @@ export function SupplierProfileView({
                         onClick={() => scrollToSlide(activeSlide + 1)}
                         disabled={activeSlide === slides.length - 1}
                         aria-label="Next photo"
-                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 text-white items-center justify-center opacity-0 group-hover:opacity-100 disabled:opacity-0 transition-opacity cursor-pointer"
+                        className="flex absolute right-2.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/50 text-white items-center justify-center disabled:opacity-0 transition-opacity cursor-pointer"
                       >
                         <ChevronRight className="w-5 h-5" />
                       </button>
@@ -298,13 +283,13 @@ export function SupplierProfileView({
               )}
             </div>
 
-            <div className="p-4 sm:p-6 space-y-2.5">
+            <div className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold text-[var(--eh-ink)]">
+                <h1 className="text-2xl font-bold text-[var(--eh-ink)]">
                   {supplier.name}
                 </h1>
                 {!hidePricing && (
-                  <span className="lg:hidden text-lg font-bold font-display tabular-nums text-[var(--eh-brand)] shrink-0">
+                  <span className="text-lg font-bold font-display tabular-nums text-[var(--eh-brand)] shrink-0">
                     {formatPhp(supplier.packages[0]?.price ?? 0)}
                   </span>
                 )}
@@ -359,7 +344,7 @@ export function SupplierProfileView({
                 return (
                   <div
                     key={`${pkg.name}-${idx}`}
-                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 sm:p-5 space-y-3 hover:border-[var(--eh-glass-border-hover)] transition-all shadow-sm"
+                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 hover:border-[var(--eh-glass-border-hover)] transition-all shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div>
@@ -379,7 +364,7 @@ export function SupplierProfileView({
                           <button
                             type="button"
                             onClick={() => openPackagePicker(idx)}
-                            className="min-h-[34px] rounded-lg border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-3 py-1 active:scale-95 transition-all cursor-pointer"
+                            className="min-h-[44px] rounded-xl border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-4 py-2 active:scale-95 transition-all cursor-pointer"
                           >
                             Select
                           </button>
@@ -465,73 +450,10 @@ export function SupplierProfileView({
             </section>
           )}
         </div>
-
-        {/* Right column (desktop sticky action card) */}
-        <aside className="hidden lg:block lg:col-span-4 sticky top-24">
-          <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-6 space-y-4 shadow-xl shadow-black/20">
-            {hidePricing ? (
-              <div>
-                <p className="text-sm text-[var(--eh-mute)]">Client rating</p>
-                <p className="inline-flex items-center gap-2 text-2xl font-bold font-display tabular-nums text-[var(--eh-ink)] mt-0.5">
-                  <Star className="w-5 h-5 text-[var(--eh-sun)] fill-[var(--eh-sun)]" />
-                  <span>{rating.toFixed(1)}</span>
-                  <span className="text-sm font-normal text-[var(--eh-mute)]">
-                    ({reviewCount} reviews)
-                  </span>
-                </p>
-                <p className="text-xs text-[var(--eh-mute)] mt-1">
-                  Pricing is hidden when viewing other suppliers from a supplier account.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-sm text-[var(--eh-mute)]">Packages starting from</p>
-                <p className="text-2xl font-bold font-display tabular-nums text-[var(--eh-ink)] mt-0.5">
-                  {formatPhp(supplier.packages[0]?.price ?? 0)}
-                </p>
-                <p className="text-xs text-[var(--eh-mute)] mt-1">
-                  5% reservation deposit secures your event date. Refunded if declined.
-                </p>
-              </div>
-            )}
-
-            {supplier.allowsDoubleBooking && (
-              <div className="rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/60 p-3 text-xs space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-[var(--eh-accent)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--eh-accent)]" />
-                  <span>Double Booking Allowed</span>
-                </div>
-                <p className="text-[var(--eh-mute)] leading-relaxed">
-                  Can service up to {supplier.maxBookingsPerDay || 2} events on the same date with multiple crews.
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-2.5 pt-2">
-              {!hidePricing && (
-                <button
-                  type="button"
-                  onClick={() => openPackagePicker(0)}
-                  className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md shadow-[var(--eh-brand)]/20"
-                >
-                  Select package & book
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onOpenChat(supplier.id)}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 hover:border-[var(--eh-glass-border-hover)] active:scale-[0.98] transition-all cursor-pointer shadow-sm"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>Chat supplier</span>
-              </button>
-            </div>
-          </div>
-        </aside>
       </div>
 
-      {/* Shopee-Style Split Sticky Bottom Bar on Mobile */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 py-2 bg-[var(--eh-card)]/80 backdrop-blur-[16px] border-t border-[var(--eh-glass-border)] shadow-lg flex items-center gap-2">
+      {/* Thumb-Friendly Sticky Bottom Action Bar */}
+      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] z-30 pb-safe px-3 py-2.5 bg-[var(--eh-card)]/85 backdrop-blur-[16px] border-t md:border-x border-[var(--eh-glass-border)] shadow-lg flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -539,8 +461,8 @@ export function SupplierProfileView({
             onOpenChat(supplier.id);
           }}
           aria-label="Chat supplier"
-          className={`min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-2.5 active:scale-95 transition-transform cursor-pointer ${
-            hidePricing ? 'flex-1 gap-2 flex-row' : 'min-w-[54px] flex-col gap-0.5'
+          className={`min-h-[48px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-3 active:scale-95 transition-transform cursor-pointer ${
+            hidePricing ? 'flex-1 gap-2 flex-row' : 'min-w-[56px] flex-col gap-0.5'
           }`}
         >
           <MessageSquare className="w-4 h-4 text-[var(--eh-brand)]" />
@@ -556,7 +478,7 @@ export function SupplierProfileView({
             onToggleSave(supplier.id);
           }}
           aria-label={isSaved ? 'Remove from saved' : 'Save supplier'}
-          className="min-h-[44px] min-w-[54px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-2.5 active:scale-95 transition-transform cursor-pointer"
+          className="min-h-[48px] min-w-[56px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-3 active:scale-95 transition-transform cursor-pointer"
         >
           <Heart
             className={`w-4 h-4 ${isSaved ? 'text-[var(--eh-brand)]' : 'text-[var(--eh-ink)]'}`}
@@ -569,7 +491,7 @@ export function SupplierProfileView({
           <button
             type="button"
             onClick={() => openPackagePicker(0)}
-            className="flex-1 min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.98] transition-all cursor-pointer"
+            className="flex-1 min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.98] transition-all cursor-pointer"
           >
             Select Package & Book
           </button>

@@ -16,7 +16,6 @@ export function SpringSheet({
   onClose,
   title,
   children,
-  maxWidthClass = 'sm:max-w-md',
 }: SpringSheetProps) {
   useEffect(() => {
     if (!open) return;
@@ -42,7 +41,7 @@ export function SpringSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end justify-center p-0"
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -59,10 +58,10 @@ export function SpringSheet({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`w-full ${maxWidthClass} bg-[var(--eh-card)]/85 backdrop-blur-[20px] border border-[var(--eh-glass-border-prominent)] rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe shadow-2xl max-h-[88vh] flex flex-col`}
+            className="w-full max-w-[430px] mx-auto bg-[var(--eh-card)]/90 backdrop-blur-[20px] border border-[var(--eh-glass-border-prominent)] border-b-0 rounded-t-3xl p-5 pb-safe shadow-2xl max-h-[88dvh] flex flex-col"
           >
             {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pb-2 -mt-1">
+            <div className="flex justify-center pb-2.5 -mt-1 shrink-0">
               <div className="w-10 h-1.5 rounded-full bg-[var(--eh-line)]" />
             </div>
 
@@ -78,7 +77,7 @@ export function SpringSheet({
               </button>
             </div>
 
-            <div className="overflow-y-auto flex-1 pr-0.5">{children}</div>
+            <div className="overflow-y-auto flex-1 pr-0.5 pb-3">{children}</div>
           </motion.div>
         </motion.div>
       )}

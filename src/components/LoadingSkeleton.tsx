@@ -1,32 +1,28 @@
 export function LoadingSkeleton() {
   return (
-    <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] pt-safe">
-      <div className="h-14 md:h-16 border-b border-[var(--eh-line)] bg-[var(--eh-card)] px-4 sm:px-6 flex items-center justify-between">
-        <div className="h-7 w-32 rounded-lg eh-shimmer" />
-        <div className="hidden md:flex items-center gap-6">
-          <div className="h-4 w-16 rounded-md eh-shimmer" />
-          <div className="h-4 w-14 rounded-md eh-shimmer" />
-          <div className="h-4 w-16 rounded-md eh-shimmer" />
-          <div className="h-4 w-16 rounded-md eh-shimmer" />
-        </div>
-        <div className="h-9 w-24 rounded-xl eh-shimmer" />
+    <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] pt-safe pb-safe flex flex-col md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl">
+      <div className="h-[60px] border-b border-[var(--eh-line)] bg-[var(--eh-card)] px-4 flex items-center justify-between gap-2">
+        <div className="h-11 w-11 rounded-xl eh-shimmer shrink-0" />
+        <div className="h-11 flex-1 rounded-xl eh-shimmer" />
+        <div className="h-11 w-11 rounded-xl eh-shimmer shrink-0" />
+        <div className="h-11 w-11 rounded-xl eh-shimmer shrink-0" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
-        <div className="h-32 sm:h-40 rounded-2xl eh-shimmer" />
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+      <div className="px-4 py-4 space-y-4 flex-1 pb-24">
+        <div className="h-36 rounded-2xl eh-shimmer" />
+        <div className="grid grid-cols-4 gap-2.5">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="h-16 rounded-xl eh-shimmer" />
           ))}
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
+        <div className="grid grid-cols-1 gap-4">
+          {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
               className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] overflow-hidden"
             >
-              <div className="aspect-[4/3] w-full eh-shimmer" />
-              <div className="p-3 sm:p-4 space-y-2.5">
+              <div className="aspect-[16/10] w-full eh-shimmer" />
+              <div className="p-4 space-y-2.5">
                 <div className="h-4 w-3/4 rounded-md eh-shimmer" />
                 <div className="h-3 w-1/2 rounded-md eh-shimmer" />
                 <div className="h-4 w-2/3 rounded-md eh-shimmer" />
@@ -34,6 +30,12 @@ export function LoadingSkeleton() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] h-16 pb-safe border-t md:border-x border-[var(--eh-line)] bg-[var(--eh-card)] grid grid-cols-5 gap-2 px-3 items-center">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-9 rounded-xl eh-shimmer" />
+        ))}
       </div>
     </div>
   );

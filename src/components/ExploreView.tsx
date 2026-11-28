@@ -424,67 +424,29 @@ export function ExploreView({
   };
 
   return (
-    <div className="space-y-3 sm:space-y-5">
-      {/* Quick Location Selector (mobile) */}
-      <div className="flex items-center justify-between gap-2 md:hidden">
+    <div className="space-y-3.5">
+      {/* Quick Location Selector */}
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => openLocationPicker(false)}
           aria-label="Choose Zamboanga Peninsula city, municipality, or province"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--eh-ink)] min-h-[34px] max-w-[78%] py-1 pr-1 cursor-pointer active:opacity-80"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--eh-ink)] min-h-[44px] max-w-[75%] py-1 pr-2 cursor-pointer active:opacity-80"
         >
-          <MapPin strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
+          <MapPin strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)] shrink-0" />
           <span className="truncate">{getLocationLabel(filters.town)}</span>
-          <ChevronDown strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
+          <ChevronDown strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)] shrink-0" />
         </button>
         {activeFilterCount > 0 && (
           <button
             type="button"
             onClick={handleResetAll}
-            className="text-xs font-semibold text-[var(--eh-accent)] whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-2 text-xs font-semibold text-[var(--eh-accent)] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Reset ({activeFilterCount})
           </button>
         )}
       </div>
-
-      {/* Desktop Hero Search & Filters */}
-      <section className="hidden md:flex flex-row items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <h1 className="text-3xl sm:text-4xl font-bold text-[var(--eh-ink)] leading-tight text-balance">
-            Find your event team in Zamboanga Peninsula
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5 w-auto min-w-[460px]">
-          <div className="relative flex-1">
-            <Search
-              strokeWidth={1.5}
-              className="w-4 h-4 text-[var(--eh-icon-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Search name, service, city or province"
-              aria-label="Search suppliers"
-              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] pl-10 pr-3.5 py-2.5 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] shadow-sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => onSetFilterOpen(true)}
-            className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer backdrop-blur-[16px] shadow-sm ${
-              activeFilterCount > 0
-                ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/15 text-[var(--eh-ink)]'
-                : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)]'
-            }`}
-          >
-            <SlidersHorizontal strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
-            <span>Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}</span>
-          </button>
-        </div>
-      </section>
 
       {/* Active Filter Controls Strip */}
       {activeFilterChips.length > 0 && (
@@ -500,7 +462,7 @@ export function ExploreView({
                 triggerHaptic(6);
                 chip.onClear();
               }}
-              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] px-3 py-1 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all shadow-sm"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] px-3.5 py-2 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all shadow-sm"
             >
               <span>{chip.label}</span>
               <X strokeWidth={1.75} className="w-3.5 h-3.5 text-[var(--eh-mute)]" />
@@ -510,7 +472,7 @@ export function ExploreView({
             <button
               type="button"
               onClick={handleResetAll}
-              className="min-h-[34px] px-2 text-xs font-semibold text-[var(--eh-accent)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-3 text-xs font-semibold text-[var(--eh-accent)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Clear all
             </button>
@@ -533,7 +495,7 @@ export function ExploreView({
                 triggerHaptic(8);
                 onCategoryChange(banner.categoryTarget);
               }}
-              className="relative w-full md:w-[calc(50%-6px)] lg:w-[calc(33.333%-8px)] shrink-0 snap-start aspect-[16/6.4] sm:aspect-[16/8] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
+              className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
             >
               <img
                 src={banner.image}
@@ -541,14 +503,14 @@ export function ExploreView({
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E]/92 via-[#090B0E]/48 to-transparent p-3.5 sm:p-4 flex flex-col justify-end">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E]/92 via-[#090B0E]/48 to-transparent p-3.5 flex flex-col justify-end">
                 <span className="w-fit inline-flex items-center rounded-full bg-black/45 backdrop-blur-[16px] border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.02em] text-[#E5C07B]">
                   {banner.kicker}
                 </span>
-                <h2 className="font-display text-[15px] sm:text-lg font-bold text-[#F4F5F7] leading-snug line-clamp-2 mt-1.5">
+                <h2 className="font-display text-[15px] font-bold text-[#F4F5F7] leading-snug line-clamp-2 mt-1.5">
                   {banner.title}
                 </h2>
-                <span className="mt-1 text-[11px] sm:text-xs font-medium text-[#F4F5F7]/85 underline underline-offset-2">
+                <span className="mt-1 text-[11px] font-medium text-[#F4F5F7]/85 underline underline-offset-2">
                   {banner.actionLabel}
                 </span>
               </div>
@@ -556,7 +518,7 @@ export function ExploreView({
           ))}
         </div>
 
-        <div className="flex md:hidden justify-center gap-1.5 mt-2" aria-hidden="true">
+        <div className="flex justify-center gap-1.5 mt-2" aria-hidden="true">
           {SPOTLIGHT_BANNERS.map((b, i) => (
             <span
               key={b.id}
@@ -569,11 +531,11 @@ export function ExploreView({
       </section>
 
       {/* 2-Row Custom Monoline Category Navigation */}
-      <section aria-label="Service categories" className="-mx-4 sm:mx-0">
+      <section aria-label="Service categories" className="-mx-4">
         <div
           role="tablist"
           aria-label="Supplier categories"
-          className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100vw-32px-24px)/4)] sm:auto-cols-[88px] gap-x-2 gap-y-2.5 overflow-x-auto px-4 sm:px-0 pb-1.5 no-scrollbar scroll-px-4"
+          className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-56px)/4)] gap-x-2 gap-y-2.5 overflow-x-auto px-4 pb-1.5 no-scrollbar scroll-px-4"
         >
           {(categories.length > 0 ? categories : CATEGORIES).map((cat) => {
             const active = category === cat;
@@ -590,10 +552,10 @@ export function ExploreView({
                   triggerHaptic(6);
                   onCategoryChange(cat);
                 }}
-                className="flex flex-col items-center justify-start gap-1.5 py-0.5 px-0.5 rounded-xl transition-transform active:scale-95 cursor-pointer group"
+                className="flex flex-col items-center justify-start gap-1.5 py-0.5 px-0.5 rounded-xl transition-transform active:scale-95 cursor-pointer group min-h-[74px]"
               >
                 <span
-                  className={`w-11 h-11 rounded-[14px] border backdrop-blur-[16px] flex items-center justify-center transition-all ${
+                  className={`w-12 h-12 rounded-[14px] border backdrop-blur-[16px] flex items-center justify-center transition-all ${
                     active
                       ? 'bg-[var(--eh-cat-active-bg)]/80 border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-sm'
                       : 'bg-[var(--eh-cat-bg)]/75 border-[var(--eh-glass-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
@@ -602,7 +564,7 @@ export function ExploreView({
                   <Icon className="w-6 h-6" />
                 </span>
                 <span
-                  className={`text-[10.5px] sm:text-[11px] tracking-[0.015em] leading-[1.2] text-center line-clamp-2 min-h-[25px] w-full transition-colors ${
+                  className={`text-[11px] tracking-[0.015em] leading-[1.2] text-center line-clamp-2 min-h-[26px] w-full transition-colors ${
                     active
                       ? 'text-[var(--eh-cat-active-accent)] font-semibold'
                       : 'text-[var(--eh-cat-label)] font-medium'
@@ -616,9 +578,9 @@ export function ExploreView({
         </div>
       </section>
 
-      {/* 2-Column Mobile / 3-Column Desktop Discovery Grid */}
+      {/* Single-Column Portrait Discovery Feed */}
       {filteredSuppliers.length > 0 ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+        <div className="grid grid-cols-1 gap-4">
           {filteredSuppliers.map((supplier) => {
             const stats = getRatingStats(supplier);
             return (
@@ -647,7 +609,7 @@ export function ExploreView({
                 onQueryChange('');
                 handleResetAll();
               }}
-              className="mt-4 min-h-[42px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
+              className="mt-4 min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
             >
               Clear filters
             </button>
@@ -655,12 +617,12 @@ export function ExploreView({
         </div>
       )}
 
-      <footer className="pt-6 pb-2 border-t border-[var(--eh-line)] text-center text-sm text-[var(--eh-mute)]">
+      <footer className="pt-5 pb-2 border-t border-[var(--eh-line)] text-center text-sm text-[var(--eh-mute)]">
         Offer wedding or event services?{' '}
         <button
           type="button"
           onClick={onOpenSupplierPortal}
-          className="underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
+          className="inline-flex items-center min-h-[44px] px-1 underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
         >
           Become a supplier
         </button>
@@ -686,7 +648,7 @@ export function ExploreView({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <div>
               <label htmlFor="filter-service" className="block text-sm text-[var(--eh-mute)] mb-1.5">
                 Service
@@ -729,7 +691,7 @@ export function ExploreView({
                     type="button"
                     onClick={() => onFiltersChange({ ...filters, eventDate: '' })}
                     aria-label="Clear event date"
-                    className="min-h-[44px] px-2.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 text-xs font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 text-xs font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
                   >
                     Clear
                   </button>
@@ -738,7 +700,7 @@ export function ExploreView({
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 ${isSupplierViewer ? '' : 'sm:grid-cols-2'} gap-3`}>
+          <div className="grid grid-cols-1 gap-3">
             {!isSupplierViewer && (
               <div>
                 <label htmlFor="filter-price" className="block text-sm text-[var(--eh-mute)] mb-1.5">
@@ -841,7 +803,7 @@ export function ExploreView({
             <button
               type="button"
               onClick={handleResetAll}
-              className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2 active:scale-[0.98] cursor-pointer"
+              className="flex-1 min-h-[46px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2 active:scale-[0.98] cursor-pointer"
             >
               Clear all
             </button>
@@ -851,7 +813,7 @@ export function ExploreView({
                 triggerHaptic(8);
                 onSetFilterOpen(false);
               }}
-              className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2 active:scale-[0.98] transition-all cursor-pointer tabular-nums"
+              className="flex-1 min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2 active:scale-[0.98] transition-all cursor-pointer tabular-nums"
             >
               Show results ({filteredSuppliers.length})
             </button>
@@ -864,7 +826,6 @@ export function ExploreView({
         open={locationSheetOpen}
         onClose={closeLocationPicker}
         title="Select Zamboanga Peninsula area"
-        maxWidthClass="sm:max-w-lg"
       >
         <div className="space-y-3">
           <div className="relative">
@@ -878,14 +839,14 @@ export function ExploreView({
               onChange={(e) => setLocationSearch(e.target.value)}
               placeholder="Search city, municipality, or province..."
               aria-label="Search Zamboanga Peninsula locations"
-              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] pl-10 pr-9 py-2 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)]"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] pl-10 pr-11 py-2 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)]"
             />
             {locationSearch && (
               <button
                 type="button"
                 onClick={() => setLocationSearch('')}
                 aria-label="Clear location search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-lg text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -917,7 +878,7 @@ export function ExploreView({
                     triggerHaptic(6);
                     setLocationGroupTab(tab.id);
                   }}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
                       ? 'bg-[var(--eh-brand)] border-[var(--eh-brand)] text-white'
                       : 'bg-[var(--eh-bg)] border-[var(--eh-line)] text-[var(--eh-mute)] hover:text-[var(--eh-ink)]'
@@ -929,7 +890,7 @@ export function ExploreView({
             })}
           </div>
 
-          <div className="max-h-[52vh] overflow-y-auto space-y-4 pr-1">
+          <div className="max-h-[52dvh] overflow-y-auto space-y-4 pr-1">
             {filteredLocationGroups.length === 0 ? (
               <p className="text-sm text-[var(--eh-mute)] text-center py-8">
                 No city or municipality matches &ldquo;{locationSearch}&rdquo;.

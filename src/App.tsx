@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -206,11 +213,40 @@ export default function App() {
     }
   }, [isDark]);
 
+  useEffect(() => {
+    try {
+      const orientation = (
+        window.screen as Screen & {
+          orientation?: { lock?: (orientation: string) => Promise<void> };
+        }
+      )?.orientation;
+      orientation?.lock?.('portrait')?.catch(() => {});
+    } catch {
+      // Ignore on browsers/contexts that disallow orientation locking outside fullscreen/PWA
+    }
+  }, []);
+
   const isAdmin = Boolean(
     firebaseUser?.emailVerified &&
       firebaseUser.email &&
       BOOTSTRAP_ADMIN_EMAILS.includes(firebaseUser.email.toLowerCase())
   );
+
+  // Surface redirect auth errors if signInWithRedirect fallback was used
+  useEffect(() => {
+    getRedirectResult(auth).catch((err) => {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname;
+        const projectId = auth.app.options.projectId || 'your Firebase project';
+        setAuthError(
+          `This domain (${host}) is not authorized in Firebase Authentication for "${projectId}". Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code && code !== 'auth/popup-closed-by-user') {
+        setAuthError(`Could not complete Google Sign-In (${code}). Please try again.`);
+      }
+    });
+  }, []);
 
   // Firebase Auth listener
   useEffect(() => {
@@ -861,10 +897,67 @@ export default function App() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign in could not be completed.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Could not sign in with Google. Please allow popups and try again.');
+      const code = (err as { code?: string })?.code || '';
+      const msg = err instanceof Error ? err.message : '';
+      console.error('Google Sign-In error:', code || msg, err);
+
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || msg.includes('popup-closed-by-user')) {
+        return;
       }
+
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        const inIframe = (() => {
+          try {
+            return window.self !== window.top;
+          } catch {
+            return true;
+          }
+        })();
+        if (!inIframe) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirectErr) {
+            const redirectCode = (redirectErr as { code?: string })?.code || '';
+            setAuthError(
+              `Could not start Google Sign-In (${redirectCode || 'redirect failed'}). Please allow popups and try again.`
+            );
+            return;
+          }
+        }
+        setAuthError(
+          'Popup was blocked by your browser. Please allow popups for this site or open the app in a new tab to sign in.'
+        );
+        return;
+      }
+
+      if (code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname;
+        const projectId = auth.app.options.projectId || 'your Firebase project';
+        setAuthError(
+          `This domain (${host}) is not authorized in Firebase Authentication for "${projectId}". Add ${host} under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+        return;
+      }
+
+      if (code === 'auth/operation-not-allowed') {
+        const projectId = auth.app.options.projectId || 'your Firebase project';
+        setAuthError(
+          `Google Sign-In is disabled in Firebase Console → Authentication → Sign-in method for "${projectId}".`
+        );
+        return;
+      }
+
+      if (code === 'auth/network-request-failed') {
+        setAuthError('Network error while contacting Google Sign-In. Check your connection and try again.');
+        return;
+      }
+
+      setAuthError(
+        code
+          ? `Could not sign in with Google (${code}). Please try again.`
+          : 'Could not sign in with Google. Please allow popups and try again.'
+      );
     } finally {
       setAuthBusy(false);
     }
@@ -1471,7 +1564,7 @@ export default function App() {
       : supplierThreadMessages;
 
     return (
-      <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 sm:px-6 py-6">
+      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
         <SupplierDashboard
           supplier={myOwnedSupplier}
           previewOnly={view.previewOnly}
@@ -1494,7 +1587,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1512,7 +1605,7 @@ export default function App() {
     const displayedReports = view.previewOnly ? previewReports : reports;
 
     return (
-      <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 sm:px-6 py-6">
+      <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
         <AdminDashboard
           previewOnly={view.previewOnly}
           applications={displayedApps}
@@ -1528,7 +1621,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
+            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
           >
             {toast}
           </div>
@@ -1575,7 +1668,7 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-[var(--eh-ink)] text-[var(--eh-bg)] px-4 py-2.5 text-sm font-medium shadow-lg"
+            className="fixed bottom-6 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-ink)] text-[var(--eh-bg)] px-4 py-2.5 text-sm font-medium shadow-lg"
           >
             {toast}
           </div>
@@ -1617,7 +1710,7 @@ export default function App() {
     (exploreFilters.verifiedOnly ? 1 : 0);
 
   return (
-    <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col">
+    <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
       <TopBar
         activeTab={activeTab}
         isTabActive={view.kind === 'tab'}
@@ -1641,7 +1734,7 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-3.5 sm:py-6 pb-24 md:pb-10">
+      <main className="flex-1 w-full px-4 py-3.5 pb-24">
         {view.kind === 'profile' && activeSupplier ? (
           <SupplierProfileView
             supplier={activeSupplier}
@@ -1805,7 +1898,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-[var(--eh-card)]/85 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl whitespace-nowrap"
+          className="fixed bottom-24 pb-safe left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] text-center z-50 rounded-2xl bg-[var(--eh-card)]/90 text-[var(--eh-ink)] backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] px-4 py-2.5 text-sm font-medium shadow-2xl"
         >
           {toast}
         </div>

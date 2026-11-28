@@ -69,11 +69,11 @@ export function AdminDashboard({
   const monthlyTotal = 1180000;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-10">
-      <div className="flex items-center justify-between gap-4 border-b border-[var(--eh-line)] pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Admin dashboard</h1>
-          <p className="text-sm text-[var(--eh-mute)]">
+    <div className="space-y-5 pb-10">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--eh-line)] pb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-[var(--eh-ink)]">Admin dashboard</h1>
+          <p className="text-xs text-[var(--eh-mute)] mt-0.5 leading-relaxed">
             {previewOnly
               ? 'Preview mode — changes apply to this session only.'
               : 'Manage supplier applications, platform commission, and ID verifications.'}
@@ -82,7 +82,7 @@ export function AdminDashboard({
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-xs font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           {previewOnly ? 'Exit preview' : 'Back to Explore'}
         </button>
@@ -95,7 +95,7 @@ export function AdminDashboard({
           role="tab"
           aria-selected={tab === 'apps'}
           onClick={() => setTab('apps')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'apps'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -108,7 +108,7 @@ export function AdminDashboard({
           role="tab"
           aria-selected={tab === 'reports'}
           onClick={() => setTab('reports')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'reports'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -121,7 +121,7 @@ export function AdminDashboard({
           role="tab"
           aria-selected={tab === 'comm'}
           onClick={() => setTab('comm')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'comm'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -135,7 +135,7 @@ export function AdminDashboard({
             role="tab"
             aria-selected={tab === 'ids'}
             onClick={() => setTab('ids')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
               tab === 'ids'
                 ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
                 : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -147,7 +147,7 @@ export function AdminDashboard({
       </div>
 
       {tab === 'apps' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {applications.map((app) => (
             <article
               key={app.id}
@@ -193,14 +193,14 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => onReviewApplication(app, 'Rejected')}
-                    className="flex-1 min-h-[42px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-sm font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] transition-colors cursor-pointer"
+                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-sm font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] transition-colors cursor-pointer"
                   >
                     Reject
                   </button>
                   <button
                     type="button"
                     onClick={() => onReviewApplication(app, 'Approved')}
-                    className="flex-1 min-h-[42px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-sm font-semibold transition-colors cursor-pointer"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Approve
                   </button>
@@ -218,7 +218,7 @@ export function AdminDashboard({
               <p className="text-sm text-[var(--eh-mute)]">No supplier reports submitted yet.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {reports.map((report) => {
                 const currentNote = noteDrafts[report.id] ?? report.adminNote ?? '';
                 const isBusy = busyReportId === report.id;
@@ -307,7 +307,7 @@ export function AdminDashboard({
                             }))
                           }
                           placeholder="Add internal moderation note (optional)"
-                          className="w-full min-h-[38px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-1.5 text-xs text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)]/70 focus:outline-none focus:border-[var(--eh-brand)]"
+                          className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-xs text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)]/70 focus:outline-none focus:border-[var(--eh-brand)]"
                         />
                       </div>
                     </div>
@@ -317,7 +317,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={isBusy || report.status === 'Under Review'}
                         onClick={() => handleModerate('Under Review')}
-                        className="flex-1 min-h-[38px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                        className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         Under Review
                       </button>
@@ -325,7 +325,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={isBusy || report.status === 'Resolved'}
                         onClick={() => handleModerate('Resolved')}
-                        className="flex-1 min-h-[38px] rounded-xl bg-[var(--eh-ok)] text-white px-3 text-xs font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+                        className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-ok)] text-white px-3 text-xs font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                       >
                         Resolve
                       </button>
@@ -333,7 +333,7 @@ export function AdminDashboard({
                         type="button"
                         disabled={isBusy || report.status === 'Dismissed'}
                         onClick={() => handleModerate('Dismissed')}
-                        className="min-h-[38px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 text-xs font-semibold text-[var(--eh-mute)] hover:text-[var(--eh-ink)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                        className="min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 text-xs font-semibold text-[var(--eh-mute)] hover:text-[var(--eh-ink)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -398,7 +398,7 @@ export function AdminDashboard({
       )}
 
       {tab === 'ids' && !previewOnly && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {usersPendingId.filter((u) => u.idSubmitted).length === 0 ? (
             <p className="text-sm text-[var(--eh-mute)]">No submitted IDs to review yet.</p>
           ) : (
@@ -434,14 +434,14 @@ export function AdminDashboard({
                     <button
                       type="button"
                       onClick={() => onVerifyUserId(u, 'rejected')}
-                      className="flex-1 min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
+                      className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
                     >
                       Reject
                     </button>
                     <button
                       type="button"
                       onClick={() => onVerifyUserId(u, 'verified')}
-                      className="flex-1 min-h-[40px] rounded-xl bg-[var(--eh-ok)] text-white text-sm font-semibold cursor-pointer"
+                      className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-ok)] text-white text-sm font-semibold cursor-pointer"
                     >
                       Verify ID
                     </button>

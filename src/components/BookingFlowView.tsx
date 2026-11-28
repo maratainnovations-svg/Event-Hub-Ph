@@ -137,7 +137,7 @@ export function BookingFlowView({
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 pb-10 pb-safe">
+    <div className="space-y-5 pb-10 pb-safe">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -148,7 +148,7 @@ export function BookingFlowView({
           <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--eh-ink)] truncate">
+          <h1 className="text-xl font-bold text-[var(--eh-ink)] truncate">
             {supplier.name}
           </h1>
           <p className="text-xs text-[var(--eh-mute)]">
@@ -225,7 +225,7 @@ export function BookingFlowView({
                 Struck-out dates are unavailable
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={monthOffset <= 0}
@@ -234,11 +234,11 @@ export function BookingFlowView({
                   setMonthOffset((m) => Math.max(0, m - 1));
                 }}
                 aria-label="Previous month"
-                className="w-9 h-9 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
+                className="w-11 h-11 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <span className="min-w-[120px] text-center text-xs sm:text-sm font-semibold text-[var(--eh-ink)]">
+              <span className="min-w-[104px] text-center text-xs font-semibold text-[var(--eh-ink)]">
                 {monthHeading}
               </span>
               <button
@@ -249,7 +249,7 @@ export function BookingFlowView({
                   setMonthOffset((m) => Math.min(maxMonthsAhead, m + 1));
                 }}
                 aria-label="Next month"
-                className="w-9 h-9 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
+                className="w-11 h-11 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -291,7 +291,7 @@ export function BookingFlowView({
                       triggerHaptic(6);
                       setPickedDate({ year: viewYear, month: viewMonth, day });
                     }}
-                    className={`aspect-square min-h-[40px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
+                    className={`aspect-square min-h-[44px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
                       taken
                         ? 'opacity-35 line-through cursor-not-allowed border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/40 text-[var(--eh-mute)]'
                         : selected
@@ -510,7 +510,7 @@ interface BookingDoneViewProps {
 
 export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: BookingDoneViewProps) {
   return (
-    <div className="max-w-md mx-auto text-center py-12 space-y-5">
+    <div className="text-center py-12 space-y-5">
       <div className="flex justify-center">
         <CheckCircle2 className="w-14 h-14 text-[var(--eh-ok)]" />
       </div>
@@ -521,26 +521,26 @@ export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: Book
           notification when they accept or decline.
         </p>
       </div>
-      <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic(6);
-            onBrowse();
-          }}
-          className="flex-1 min-h-[46px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
-        >
-          Keep browsing
-        </button>
+      <div className="flex flex-col gap-3 pt-2">
         <button
           type="button"
           onClick={() => {
             triggerHaptic(8);
             onViewBookings();
           }}
-          className="flex-1 min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+          className="w-full min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
         >
           View bookings
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onBrowse();
+          }}
+          className="w-full min-h-[48px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
+        >
+          Keep browsing
         </button>
       </div>
     </div>

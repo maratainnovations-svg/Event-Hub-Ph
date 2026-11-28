@@ -105,8 +105,8 @@ export function AuthGate({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 py-6 sm:px-6 relative overflow-hidden">
-      <div className="w-full max-w-2xl mx-auto flex justify-end relative z-10">
+    <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col justify-between px-4 pt-safe pb-safe py-5 md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative overflow-x-hidden">
+      <div className="w-full flex justify-end relative z-10">
         <button
           type="button"
           onClick={onToggleTheme}
@@ -117,9 +117,9 @@ export function AuthGate({
         </button>
       </div>
 
-      <main className="w-full max-w-md mx-auto my-auto py-6 relative z-10">
+      <main className="w-full my-auto py-5 relative z-10">
         {step === 'gate' && (
-          <div className="bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] rounded-3xl px-6 py-10 sm:px-8 text-center shadow-xl shadow-black/5 dark:shadow-black/30">
+          <div className="bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border-prominent)] rounded-3xl px-6 py-9 text-center shadow-xl shadow-black/5 dark:shadow-black/30">
             <div className="flex justify-center">
               <BrandLogo size="lg" />
             </div>
@@ -134,23 +134,33 @@ export function AuthGate({
                   type="button"
                   disabled={authBusy}
                   onClick={() => onGoogleSignIn('in')}
-                  className="mt-7 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+                  className="mt-7 w-full min-h-[48px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {GoogleIcon}
                   <span className="whitespace-nowrap">{authBusy ? 'Signing in...' : 'Sign in with Google'}</span>
                 </button>
 
                 {authError && (
-                  <p role="alert" className="mt-3 text-sm text-[var(--eh-brand)]">
-                    {authError}
-                  </p>
+                  <div role="alert" className="mt-3 space-y-2 text-sm text-[var(--eh-brand)]">
+                    <p>{authError}</p>
+                    {authError.includes('new tab') && typeof window !== 'undefined' && (
+                      <a
+                        href={window.location.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center min-h-[44px] px-3 underline font-semibold text-[var(--eh-ink)] hover:text-[var(--eh-brand)]"
+                      >
+                        Open in new tab
+                      </a>
+                    )}
+                  </div>
                 )}
 
                 <p className="mt-6 text-sm text-[var(--eh-mute)]">New to EventHub PH?</p>
                 <button
                   type="button"
                   onClick={() => setViewMode('up')}
-                  className="mt-2 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer shadow-md shadow-[var(--eh-brand)]/20"
+                  className="mt-2 w-full min-h-[48px] inline-flex items-center justify-center rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer shadow-md shadow-[var(--eh-brand)]/20"
                 >
                   Create an account
                 </button>
@@ -159,12 +169,12 @@ export function AuthGate({
                   Sign in is required to browse, message suppliers and send booking requests.
                 </p>
 
-                <div className="mt-10 pt-5 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
+                <div className="mt-8 pt-4 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
                   Offer event services?{' '}
                   <button
                     type="button"
                     onClick={onOpenSupplierPortal}
-                    className="underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] px-1.5 underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
                   >
                     Become a supplier
                   </button>
@@ -183,24 +193,34 @@ export function AuthGate({
                   type="button"
                   disabled={authBusy}
                   onClick={() => onGoogleSignIn('up')}
-                  className="mt-6 w-full max-w-[280px] mx-auto min-h-[46px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+                  className="mt-6 w-full min-h-[48px] inline-flex items-center justify-center gap-3 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] text-[var(--eh-ink)] font-semibold text-sm px-5 py-2.5 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {GoogleIcon}
                   <span className="whitespace-nowrap">{authBusy ? 'Connecting...' : 'Sign up with Google'}</span>
                 </button>
 
                 {authError && (
-                  <p role="alert" className="mt-3 text-sm text-[var(--eh-brand)]">
-                    {authError}
-                  </p>
+                  <div role="alert" className="mt-3 space-y-2 text-sm text-[var(--eh-brand)]">
+                    <p>{authError}</p>
+                    {authError.includes('new tab') && typeof window !== 'undefined' && (
+                      <a
+                        href={window.location.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center min-h-[44px] px-3 underline font-semibold text-[var(--eh-ink)] hover:text-[var(--eh-brand)]"
+                      >
+                        Open in new tab
+                      </a>
+                    )}
+                  </div>
                 )}
 
-                <div className="mt-8 pt-5 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
+                <div className="mt-7 pt-4 border-t border-[var(--eh-glass-border)] text-sm text-[var(--eh-mute)]">
                   Already have an account?{' '}
                   <button
                     type="button"
                     onClick={() => setViewMode('in')}
-                    className="underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] px-1.5 underline text-[var(--eh-ink)] hover:text-[var(--eh-brand)] font-medium cursor-pointer"
                   >
                     Sign in
                   </button>

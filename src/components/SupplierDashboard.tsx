@@ -205,11 +205,11 @@ export function SupplierDashboard({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-10">
-      <div className="flex items-center justify-between gap-4 border-b border-[var(--eh-line)] pb-4">
+    <div className="space-y-5 pb-10">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--eh-line)] pb-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--eh-ink)] truncate">{supplier.name}</h1>
-          <p className="text-sm text-[var(--eh-mute)]">
+          <h1 className="text-xl font-bold text-[var(--eh-ink)] truncate">{supplier.name}</h1>
+          <p className="text-xs text-[var(--eh-mute)] mt-0.5 leading-relaxed">
             {previewOnly
               ? 'Supplier workspace preview — test bookings, chat replies, calendar blocking, and packages.'
               : 'Manage booking requests, client messages, blocked dates, packages, and portfolio media.'}
@@ -218,7 +218,7 @@ export function SupplierDashboard({
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-sm font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-xs font-semibold text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer hover:border-[var(--eh-glass-border-hover)]"
         >
           {previewOnly ? 'Exit preview' : 'Back to Explore'}
         </button>
@@ -231,7 +231,7 @@ export function SupplierDashboard({
           role="tab"
           aria-selected={tab === 'requests'}
           onClick={() => setTab('requests')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'requests'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -244,7 +244,7 @@ export function SupplierDashboard({
           role="tab"
           aria-selected={tab === 'messages'}
           onClick={() => setTab('messages')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'messages'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -257,7 +257,7 @@ export function SupplierDashboard({
           role="tab"
           aria-selected={tab === 'calendar'}
           onClick={() => setTab('calendar')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'calendar'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -270,7 +270,7 @@ export function SupplierDashboard({
           role="tab"
           aria-selected={tab === 'packages'}
           onClick={() => setTab('packages')}
-          className={`min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'packages'
               ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
@@ -290,7 +290,7 @@ export function SupplierDashboard({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {incomingBookings.map((booking) => {
                 const isBusy = busyBookingId === booking.id;
                 const handleStatus = async (status: 'Confirmed' | 'Declined' | 'Completed') => {
@@ -349,7 +349,7 @@ export function SupplierDashboard({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleStatus('Declined')}
-                          className="flex-1 min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 cursor-pointer"
+                          className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 cursor-pointer"
                         >
                           Decline
                         </button>
@@ -357,7 +357,7 @@ export function SupplierDashboard({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleStatus('Confirmed')}
-                          className="flex-1 min-h-[40px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                          className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
                         >
                           Accept booking
                         </button>
@@ -370,7 +370,7 @@ export function SupplierDashboard({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleStatus('Completed')}
-                          className="w-full min-h-[40px] rounded-xl bg-[var(--eh-ok)] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                          className="w-full min-h-[44px] rounded-xl bg-[var(--eh-ok)] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
                         >
                           Mark event completed
                         </button>
@@ -384,22 +384,21 @@ export function SupplierDashboard({
         </div>
       )}
 
-      {/* Tab 2: Client Chats */}
+      {/* Tab 2: Client Chats (Strict Single-Column Stacked Flow) */}
       {tab === 'messages' && (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          <div className="md:col-span-5 space-y-2.5">
-            {supplierThreads.length === 0 ? (
-              <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-6 text-center">
-                <MessageSquare
-                  className="w-6 h-6 text-[var(--eh-icon-muted)] mx-auto mb-2"
-                  strokeWidth={1.5}
-                />
-                <p className="text-sm text-[var(--eh-mute)]">No client conversations yet.</p>
-              </div>
-            ) : (
-              supplierThreads.map((thread) => {
-                const selected = thread.id === activeThreadId;
-                return (
+        <div className="space-y-3">
+          {!activeThread ? (
+            <div className="space-y-2.5">
+              {supplierThreads.length === 0 ? (
+                <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-6 text-center">
+                  <MessageSquare
+                    className="w-6 h-6 text-[var(--eh-icon-muted)] mx-auto mb-2"
+                    strokeWidth={1.5}
+                  />
+                  <p className="text-sm text-[var(--eh-mute)]">No client conversations yet.</p>
+                </div>
+              ) : (
+                supplierThreads.map((thread) => (
                   <button
                     key={thread.id}
                     type="button"
@@ -407,105 +406,93 @@ export function SupplierDashboard({
                       triggerHaptic(6);
                       onSelectThread(thread);
                     }}
-                    className={`w-full text-left rounded-2xl border p-4 transition-all cursor-pointer ${
-                      selected
-                        ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/10'
-                        : 'border-[var(--eh-line)] bg-[var(--eh-card)] hover:border-[var(--eh-mute)]'
-                    }`}
+                    className="w-full min-h-[64px] text-left rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] hover:border-[var(--eh-mute)] p-4 transition-all cursor-pointer"
                   >
                     <p className="text-sm font-bold text-[var(--eh-ink)]">{thread.clientName}</p>
                     <p className="text-xs text-[var(--eh-mute)] mt-1 line-clamp-1">
                       {thread.lastMessage}
                     </p>
                   </button>
-                );
-              })
-            )}
-          </div>
-
-          <div className="md:col-span-7 rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 flex flex-col min-h-[340px] max-h-[480px]">
-            {activeThread ? (
-              <>
-                <div className="pb-3 border-b border-[var(--eh-line)] flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-[var(--eh-ink)]">
-                    Chat with {activeThread.clientName}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onSelectThread(null)}
-                    className="md:hidden text-xs font-semibold text-[var(--eh-brand)] cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto py-3 space-y-2">
-                  {activeThreadMessages.length === 0 ? (
-                    <p className="text-xs text-[var(--eh-mute)]">No messages loaded yet.</p>
-                  ) : (
-                    activeThreadMessages.map((msg) => {
-                      const isSupplier = msg.senderRole === 'supplier';
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                            isSupplier
-                              ? 'ml-auto bg-[var(--eh-brand)] text-white'
-                              : 'mr-auto bg-[var(--eh-bg)] border border-[var(--eh-line)] text-[var(--eh-ink)]'
-                          }`}
-                        >
-                          {msg.text}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                <form
-                  onSubmit={handleReplySubmit}
-                  className="pt-3 border-t border-[var(--eh-line)] flex items-center gap-2"
+                ))
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 flex flex-col h-[calc(100dvh-14.5rem)] min-h-[360px]">
+              <div className="pb-3 border-b border-[var(--eh-line)] flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    onSelectThread(null);
+                  }}
+                  aria-label="Back to client threads"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] cursor-pointer"
                 >
-                  <input
-                    value={replyDraft}
-                    onChange={(e) => setReplyDraft(e.target.value)}
-                    placeholder="Reply to client..."
-                    aria-label="Reply to client"
-                    className="flex-1 min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm text-[var(--eh-ink)]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!replyDraft.trim() || sendingReply}
-                    className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 disabled:opacity-40 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>Send</span>
-                  </button>
-                </form>
-              </>
-            ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center text-sm text-[var(--eh-mute)]">
-                <MessageSquare
-                  className="w-7 h-7 text-[var(--eh-icon-muted)] mb-2"
-                  strokeWidth={1.5}
-                />
-                <p>Select a client thread to view messages and reply.</p>
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <p className="text-sm font-bold text-[var(--eh-ink)] truncate">
+                  Chat with {activeThread.clientName}
+                </p>
               </div>
-            )}
-          </div>
+
+              <div className="flex-1 overflow-y-auto py-3 space-y-2">
+                {activeThreadMessages.length === 0 ? (
+                  <p className="text-xs text-[var(--eh-mute)]">No messages loaded yet.</p>
+                ) : (
+                  activeThreadMessages.map((msg) => {
+                    const isSupplier = msg.senderRole === 'supplier';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                          isSupplier
+                            ? 'ml-auto bg-[var(--eh-brand)] text-white'
+                            : 'mr-auto bg-[var(--eh-bg)] border border-[var(--eh-line)] text-[var(--eh-ink)]'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <form
+                onSubmit={handleReplySubmit}
+                className="pt-3 border-t border-[var(--eh-line)] flex items-center gap-2"
+              >
+                <input
+                  value={replyDraft}
+                  onChange={(e) => setReplyDraft(e.target.value)}
+                  placeholder="Reply to client..."
+                  aria-label="Reply to client"
+                  className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm text-[var(--eh-ink)]"
+                />
+                <button
+                  type="submit"
+                  disabled={!replyDraft.trim() || sendingReply}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 disabled:opacity-40 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Send</span>
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
 
       {/* Tab 3: Calendar Availability */}
       {tab === 'calendar' && (
-        <div className="max-w-xl space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="text-lg font-bold text-[var(--eh-ink)]">Block unavailable dates</h2>
-              <p className="text-xs sm:text-sm text-[var(--eh-mute)]">
-                Tap any open date to block or unblock it from client bookings.
+              <p className="text-xs text-[var(--eh-mute)]">
+                Tap any open date to block or unblock it.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 disabled={monthOffset <= 0}
@@ -514,11 +501,11 @@ export function SupplierDashboard({
                   setMonthOffset((m) => Math.max(0, m - 1));
                 }}
                 aria-label="Previous month"
-                className="w-9 h-9 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                className="w-11 h-11 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <span className="min-w-[120px] text-center text-xs sm:text-sm font-semibold text-[var(--eh-ink)]">
+              <span className="min-w-[96px] text-center text-xs font-semibold text-[var(--eh-ink)]">
                 {monthHeading}
               </span>
               <button
@@ -529,7 +516,7 @@ export function SupplierDashboard({
                   setMonthOffset((m) => Math.min(18, m + 1));
                 }}
                 aria-label="Next month"
-                className="w-9 h-9 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                className="w-11 h-11 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -572,7 +559,7 @@ export function SupplierDashboard({
                         setBusyDateIso(null);
                       }
                     }}
-                    className={`aspect-square min-h-[40px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
+                    className={`aspect-square min-h-[44px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
                       isPastDay
                         ? 'opacity-30 cursor-not-allowed border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-mute)]'
                         : booked
@@ -609,7 +596,7 @@ export function SupplierDashboard({
       {/* Tab 4: Packages & Portfolio Media */}
       {tab === 'packages' && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-5 space-y-3">
+          <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-bold text-[var(--eh-ink)]">Business bio & packages</h2>
               <button
@@ -624,7 +611,7 @@ export function SupplierDashboard({
                     setSavingListing(false);
                   }
                 }}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
               >
                 {savingListing ? 'Saving...' : 'Save changes'}
               </button>
@@ -647,10 +634,10 @@ export function SupplierDashboard({
               return (
                 <div
                   key={`pkg-editor-${idx}`}
-                  className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-5 space-y-4"
+                  className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 space-y-4"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-7">
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
                       <label className="block text-xs text-[var(--eh-mute)] mb-1">
                         Package name
                       </label>
@@ -664,10 +651,10 @@ export function SupplierDashboard({
                             )
                           )
                         }
-                        className="w-full min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--eh-ink)]"
+                        className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm font-semibold text-[var(--eh-ink)]"
                       />
                     </div>
-                    <div className="sm:col-span-5">
+                    <div>
                       <label className="block text-xs text-[var(--eh-mute)] mb-1">
                         Price (PHP)
                       </label>
@@ -685,10 +672,10 @@ export function SupplierDashboard({
                             )
                           )
                         }
-                        className="w-full min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-1.5 text-sm font-semibold tabular-nums text-[var(--eh-ink)]"
+                        className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm font-semibold tabular-nums text-[var(--eh-ink)]"
                       />
                     </div>
-                    <div className="sm:col-span-12">
+                    <div>
                       <label className="block text-xs text-[var(--eh-mute)] mb-1">
                         Inclusions
                       </label>
@@ -702,7 +689,7 @@ export function SupplierDashboard({
                             )
                           )
                         }
-                        className="w-full min-h-[40px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-1.5 text-sm text-[var(--eh-ink)]"
+                        className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm text-[var(--eh-ink)]"
                       />
                     </div>
                   </div>

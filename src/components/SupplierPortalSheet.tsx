@@ -126,14 +126,14 @@ export function SupplierPortalSheet({
             </button>
           )}
 
-          <div className="pt-3 border-t border-[var(--eh-line)] space-y-2 text-center text-xs text-[var(--eh-mute)]">
+          <div className="pt-3 border-t border-[var(--eh-line)] space-y-1 text-center text-xs text-[var(--eh-mute)]">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onEnterSupplierDashboard(true);
               }}
-              className="block w-full underline hover:text-[var(--eh-ink)] cursor-pointer py-1"
+              className="w-full min-h-[44px] inline-flex items-center justify-center underline hover:text-[var(--eh-ink)] cursor-pointer py-2"
             >
               Preview the approved-supplier dashboard (prototype only)
             </button>
@@ -143,7 +143,7 @@ export function SupplierPortalSheet({
                 onClose();
                 onEnterAdminDashboard(!isRealAdmin);
               }}
-              className="block w-full underline hover:text-[var(--eh-ink)] cursor-pointer py-1"
+              className="w-full min-h-[44px] inline-flex items-center justify-center underline hover:text-[var(--eh-ink)] cursor-pointer py-2"
             >
               {isRealAdmin
                 ? 'Open the admin dashboard'

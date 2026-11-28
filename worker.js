@@ -1,4 +1,4 @@
-const FIREBASE_HOST = 'turnkey-scanner-pbpf3.firebaseapp.com';
+const FIREBASE_HOST = 'event-hub-ph.firebaseapp.com';
 
 export default {
   async fetch(request) {

@@ -59,9 +59,9 @@ export function NotificationsView({
   const unreadCount = items.filter((item) => item.unread).length;
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[var(--eh-ink)]">Notifications</h1>
+        <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Notifications</h1>
         {unreadCount > 0 && (
           <button
             type="button"
@@ -69,7 +69,7 @@ export function NotificationsView({
               triggerHaptic(6);
               onMarkAllRead();
             }}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3 py-1.5 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-95 transition-all cursor-pointer shadow-sm"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3.5 py-2 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-95 transition-all cursor-pointer shadow-sm"
           >
             <CheckCheck className="w-3.5 h-3.5 text-[var(--eh-brand)]" strokeWidth={1.5} />
             <span>Mark all read</span>
