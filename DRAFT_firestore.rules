@@ -79,7 +79,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'name', 'categories', 'city', 'rating', 'reviewCount',
           'hue', 'bio', 'imageUrl', 'ownerUid', 'isActive', 'packages',
-          'bookedDays', 'createdAt', 'updatedAt'
+          'bookedDays', 'blockedDates', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
@@ -96,16 +96,21 @@ service cloud.firestore {
         data.packages[0] is map &&
         data.bookedDays is list && data.bookedDays.size() <= 62 &&
         (data.bookedDays.size() == 0 || data.bookedDays[0] is number) &&
+        (!('blockedDates' in data) || (
+          data.blockedDates is list &&
+          data.blockedDates.size() <= 120 &&
+          (data.blockedDates.size() == 0 || (data.blockedDates[0] is string && data.blockedDates[0].size() == 10))
+        )) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
     function isValidSupplierMedia(data) {
       return data.keys().hasAll([
-          'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'uploaderUid', 'createdAt'
+          'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'uploaderUid', 'isPublic', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'label', 'uploaderUid', 'createdAt'
+          'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'label', 'uploaderUid', 'isPublic', 'createdAt'
         ]) &&
         isValidId(data.supplierId) &&
         data.packageIndex is number && data.packageIndex >= 0 && data.packageIndex <= 10 &&
@@ -113,6 +118,7 @@ service cloud.firestore {
         data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 450000 &&
         (!('label' in data) || (data.label is string && data.label.size() <= 120)) &&
         isValidId(data.uploaderUid) &&
+        data.isPublic is bool &&
         data.createdAt is timestamp;
     }
 
@@ -126,7 +132,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'clientUid', 'clientName', 'supplierId', 'supplierName', 'supplierOwnerUid',
           'packageIndex', 'packageName', 'packagePrice', 'depositAmount',
-          'paymentMethod', 'eventDate', 'eventTime', 'venue', 'guests', 'note',
+          'paymentMethod', 'depositReference', 'depositProofImage',
+          'eventDate', 'eventTime', 'venue', 'guests', 'note',
           'status', 'isPast', 'reviewed', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.clientUid) &&
@@ -139,6 +146,8 @@ service cloud.firestore {
         data.packagePrice is number && data.packagePrice > 0 &&
         data.depositAmount is number && data.depositAmount > 0 &&
         data.paymentMethod in ['GCash', 'Maya', 'Credit or debit card'] &&
+        (!('depositReference' in data) || (data.depositReference is string && data.depositReference.size() <= 60)) &&
+        (!('depositProofImage' in data) || (data.depositProofImage is string && data.depositProofImage.size() <= 160000)) &&
         data.eventDate is string && data.eventDate.size() >= 4 && data.eventDate.size() <= 40 &&
         data.eventTime in ['Morning', 'Afternoon', 'Evening'] &&
         (!('venue' in data) || (data.venue is string && data.venue.size() <= 160)) &&
@@ -154,11 +163,11 @@ service cloud.firestore {
     function isValidReview(data) {
       return data.keys().hasAll([
           'supplierId', 'bookingId', 'clientUid', 'clientName',
-          'eventDate', 'rating', 'comment', 'createdAt'
+          'eventDate', 'rating', 'comment', 'isPublic', 'createdAt'
         ]) &&
         data.keys().hasOnly([
           'supplierId', 'bookingId', 'clientUid', 'clientName',
-          'eventDate', 'rating', 'comment', 'createdAt'
+          'eventDate', 'rating', 'comment', 'isPublic', 'createdAt'
         ]) &&
         isValidId(data.supplierId) &&
         isValidId(data.bookingId) &&
@@ -167,6 +176,7 @@ service cloud.firestore {
         data.eventDate is string && data.eventDate.size() >= 4 && data.eventDate.size() <= 40 &&
         data.rating is number && data.rating >= 1 && data.rating <= 5 &&
         data.comment is string && data.comment.size() <= 600 &&
+        data.isPublic is bool &&
         data.createdAt is timestamp;
     }
 
@@ -177,7 +187,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'clientUid', 'clientName', 'supplierId', 'supplierName',
-          'supplierOwnerUid', 'lastMessage', 'createdAt', 'updatedAt'
+          'supplierOwnerUid', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.clientUid) &&
         data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
@@ -185,6 +195,7 @@ service cloud.firestore {
         data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
         isValidId(data.supplierOwnerUid) &&
         data.lastMessage is string && data.lastMessage.size() <= 500 &&
+        (!('lastSenderRole' in data) || data.lastSenderRole in ['client', 'supplier']) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -194,12 +205,49 @@ service cloud.firestore {
           'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'createdAt'
+          'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'imageDataUrl', 'createdAt'
         ]) &&
         isValidId(data.senderUid) &&
         data.senderRole in ['client', 'supplier'] &&
         isValidId(data.clientUid) &&
         isValidId(data.supplierOwnerUid) &&
+        data.text is string && data.text.size() <= 1000 &&
+        (!('imageDataUrl' in data) || (
+          data.imageDataUrl is string &&
+          data.imageDataUrl.size() >= 10 &&
+          data.imageDataUrl.size() <= 180000
+        )) &&
+        (data.text.size() >= 1 || ('imageDataUrl' in data)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIdVerificationChat(data) {
+      return data.keys().hasAll([
+          'userUid', 'userName', 'userEmail', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'userName', 'userEmail', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userUid) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() <= 180 &&
+        data.lastMessage is string && data.lastMessage.size() >= 1 && data.lastMessage.size() <= 500 &&
+        data.lastSenderRole in ['admin', 'user'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIdVerificationMessage(data) {
+      return data.keys().hasAll([
+          'userUid', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'
+        ]) &&
+        isValidId(data.userUid) &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderRole in ['admin', 'user'] &&
         data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
         data.createdAt is timestamp;
     }
@@ -232,6 +280,39 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSupplierReport(data) {
+      return data.keys().hasAll([
+          'reporterUid', 'reporterName', 'reporterEmail', 'supplierId', 'supplierName',
+          'reason', 'details', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reporterUid', 'reporterName', 'reporterEmail', 'supplierId', 'supplierName',
+          'bookingId', 'bookingDate', 'reason', 'details', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.reporterUid) &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120 &&
+        data.reporterEmail is string && data.reporterEmail.size() <= 180 &&
+        isValidId(data.supplierId) &&
+        data.supplierId.size() <= 64 &&
+        data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
+        (!('bookingId' in data) || isValidId(data.bookingId)) &&
+        (!('bookingDate' in data) || (data.bookingDate is string && data.bookingDate.size() <= 40)) &&
+        data.reason in [
+          'No-show or unresponsive',
+          'Misleading package or pricing',
+          'Requested off-platform payment',
+          'Unprofessional conduct',
+          'Deposit or refund issue',
+          'Other'
+        ] &&
+        data.details is string && data.details.size() <= 500 &&
+        data.status in ['Open', 'Under Review', 'Resolved', 'Dismissed'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Collection rules
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -253,8 +334,11 @@ service cloud.firestore {
             (incoming().diff(existing()).affectedKeys().hasOnly(['favorites', 'updatedAt'])) ||
             (incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'termsAccepted', 'dob', 'idType', 'idExpiry',
-              'idNoExpiry', 'idFileName', 'idImagePreview', 'idSubmitted', 'updatedAt'
-            ]) && incoming().idStatus == existing().idStatus)
+              'idNoExpiry', 'idFileName', 'idImagePreview', 'idSubmitted', 'idStatus', 'updatedAt'
+            ]) && (
+              incoming().idStatus == existing().idStatus ||
+              (existing().idStatus == 'rejected' && incoming().idStatus == 'pending')
+            ))
           ))
         );
       allow delete: if isAdmin() && isValidId(userId);
@@ -268,6 +352,7 @@ service cloud.firestore {
 
     match /suppliers/{supplierId} {
       allow get: if isValidId(supplierId) && isSignedIn() && (
+        resource == null ||
         existing().isActive == true ||
         existing().ownerUid == request.auth.uid ||
         isAdmin()
@@ -291,17 +376,18 @@ service cloud.firestore {
           isAdmin() ||
           (existing().ownerUid == request.auth.uid &&
             incoming().ownerUid == existing().ownerUid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'packages', 'bookedDays', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'packages', 'bookedDays', 'blockedDates', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(supplierId);
     }
 
     match /supplierMedia/{mediaId} {
-      allow get: if isValidId(mediaId) && isSignedIn() && existing().supplierId is string;
-      allow list: if isSignedIn() && resource.data.supplierId is string;
+      allow get: if isValidId(mediaId) && isSignedIn() && (resource == null || existing().isPublic == true);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
       allow create: if isVerifiedUser() && isValidId(mediaId) &&
         isValidSupplierMedia(incoming()) &&
         incoming().uploaderUid == request.auth.uid &&
+        incoming().isPublic == true &&
         incoming().createdAt == request.time && (
           isAdmin() ||
           (exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) &&
@@ -314,6 +400,7 @@ service cloud.firestore {
 
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isSignedIn() && (
+        resource == null ||
         existing().clientUid == request.auth.uid ||
         existing().supplierOwnerUid == request.auth.uid ||
         isAdmin()
@@ -326,11 +413,16 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(bookingId) &&
         isValidBooking(incoming()) &&
         incoming().clientUid == request.auth.uid &&
-        incoming().status == 'Pending' &&
-        incoming().isPast == false &&
         incoming().reviewed == false &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().status == 'Pending' &&
+            incoming().isPast == false &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.idStatus == 'verified'
+          )
+        );
       allow update: if isVerifiedUser() && isValidId(bookingId) &&
         isValidBooking(incoming()) &&
         incoming().clientUid == existing().clientUid &&
@@ -347,7 +439,7 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly(['reviewed', 'updatedAt']) &&
               existing().reviewed == false &&
               incoming().reviewed == true &&
-              (existing().isPast == true || existing().status == 'Completed')) ||
+              existing().status == 'Completed') ||
             (existing().supplierOwnerUid == request.auth.uid &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isPast', 'updatedAt']) &&
               incoming().status in ['Confirmed', 'Declined', 'Completed'])
@@ -357,23 +449,24 @@ service cloud.firestore {
     }
 
     match /reviews/{reviewId} {
-      allow get: if isValidId(reviewId) && isSignedIn() && existing().supplierId is string;
-      allow list: if isSignedIn() && resource.data.supplierId is string;
+      allow get: if isValidId(reviewId) && isSignedIn() && (resource == null || existing().isPublic == true);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
       allow create: if isVerifiedUser() && isValidId(reviewId) &&
         isValidReview(incoming()) &&
         incoming().clientUid == request.auth.uid &&
+        incoming().isPublic == true &&
         incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientUid == request.auth.uid &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == false &&
-        (get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.isPast == true ||
-         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed') &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed' &&
         getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == true;
       allow update, delete: if isAdmin() && isValidId(reviewId);
     }
 
     match /chats/{chatId} {
       allow get: if isValidId(chatId) && isSignedIn() && (
+        resource == null ||
         existing().clientUid == request.auth.uid ||
         existing().supplierOwnerUid == request.auth.uid ||
         isAdmin()
@@ -386,6 +479,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(chatId) &&
         isValidChatThread(incoming()) &&
         incoming().clientUid == request.auth.uid &&
+        (!('lastSenderRole' in incoming()) || incoming().lastSenderRole == 'client') &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidId(chatId) &&
@@ -398,13 +492,19 @@ service cloud.firestore {
         (existing().clientUid == request.auth.uid ||
          existing().supplierOwnerUid == request.auth.uid ||
          isAdmin()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+        (!('lastSenderRole' in incoming()) ||
+         (incoming().lastSenderRole == 'client' && existing().clientUid == request.auth.uid) ||
+         (incoming().lastSenderRole == 'supplier' && (existing().supplierOwnerUid == request.auth.uid || isAdmin()))) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(chatId);
 
       match /messages/{messageId} {
         allow get: if isValidId(chatId) && isValidId(messageId) && isSignedIn() && (
-          get(/databases/$(database)/documents/chats/$(chatId)).data.clientUid == request.auth.uid ||
-          get(/databases/$(database)/documents/chats/$(chatId)).data.supplierOwnerUid == request.auth.uid ||
+          resource == null ||
+          (exists(/databases/$(database)/documents/chats/$(chatId)) && (
+            get(/databases/$(database)/documents/chats/$(chatId)).data.clientUid == request.auth.uid ||
+            get(/databases/$(database)/documents/chats/$(chatId)).data.supplierOwnerUid == request.auth.uid
+          )) ||
           isAdmin()
         );
         allow list: if isSignedIn() && (
@@ -426,9 +526,49 @@ service cloud.firestore {
       }
     }
 
+    match /idVerificationChats/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) &&
+        isValidIdVerificationChat(incoming()) &&
+        incoming().userUid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) && incoming().lastSenderRole == 'user') ||
+          (isAdmin() && incoming().lastSenderRole == 'admin')
+        ) &&
+        exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if isVerifiedUser() && isValidId(userId) &&
+        isValidIdVerificationChat(incoming()) &&
+        incoming().userUid == existing().userUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt']) && (
+          (isOwner(userId) && incoming().lastSenderRole == 'user') ||
+          (isAdmin() && incoming().lastSenderRole == 'admin')
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) &&
+          isValidIdVerificationMessage(incoming()) &&
+          incoming().userUid == userId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (isOwner(userId) && incoming().senderRole == 'user') ||
+            (isAdmin() && incoming().senderRole == 'admin')
+          ) &&
+          existsAfter(/databases/$(database)/documents/idVerificationChats/$(userId)) &&
+          getAfter(/databases/$(database)/documents/idVerificationChats/$(userId)).data.userUid == userId;
+        allow update, delete: if isAdmin() && isValidId(userId) && isValidId(messageId);
+      }
+    }
+
     match /supplierApplications/{applicationId} {
       allow get: if isValidId(applicationId) && isSignedIn() && (
-        existing().applicantUid == request.auth.uid || isAdmin()
+        resource == null || existing().applicantUid == request.auth.uid || isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.applicantUid == request.auth.uid || isAdmin()
@@ -449,8 +589,37 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(applicationId);
     }
 
+    match /supplierReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (
+        resource == null || existing().reporterUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.reporterUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(reportId) &&
+        isValidSupplierReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'Open' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('bookingId' in incoming()) || (
+          exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+          get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientUid == request.auth.uid
+        ));
+      allow update: if isVerifiedUser() && isValidId(reportId) &&
+        isValidSupplierReport(incoming()) &&
+        isAdmin() &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().supplierId == existing().supplierId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
     match /platformSettings/{settingId} {
-      allow get: if isValidId(settingId) && isSignedIn() && existing().commissionRate is number;
+      allow get: if isValidId(settingId) && isSignedIn() && (resource == null || existing().commissionRate is number);
       allow list: if isSignedIn() && resource.data.commissionRate is number;
       allow create, update: if isVerifiedUser() && isValidId(settingId) &&
         isAdmin() &&

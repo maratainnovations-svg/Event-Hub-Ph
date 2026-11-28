@@ -1,18 +1,33 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent } from 'react';
 import {
   Check,
   CheckCircle2,
   ChevronLeft,
   Clock,
   Flag,
+  ImagePlus,
   MessageSquare,
   Send,
+  ShieldCheck,
   Star,
+  Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
-import type { Booking, ChatMessage, ChatThread, Review, Supplier } from '../types';
+import type {
+  Booking,
+  ChatMessage,
+  ChatThread,
+  IdStatus,
+  IdVerificationMessage,
+  IdVerificationThread,
+  Review,
+  Supplier,
+} from '../types';
+import { formatBubbleTime, formatShortTime } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
+import { compressImageFile } from '../utils/imageCompress';
 import { SpringSheet } from './SpringSheet';
 import { SupplierCard } from './SupplierCard';
 
@@ -199,22 +214,73 @@ export function BookingsView({
   onOpenChat,
   onReportSupplier,
 }: BookingsViewProps) {
+  const [bookingTab, setBookingTab] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming');
   const [ratingTarget, setRatingTarget] = useState<Booking | null>(null);
   const [voucherTarget, setVoucherTarget] = useState<Booking | null>(null);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const upcomingBookings = bookings.filter(
+    (b) => (b.status === 'Pending' || b.status === 'Confirmed') && !b.isPast
+  );
+  const pastBookings = bookings.filter(
+    (b) => (b.status === 'Completed' || b.isPast) && b.status !== 'Cancelled' && b.status !== 'Declined'
+  );
+  const cancelledBookings = bookings.filter(
+    (b) => b.status === 'Cancelled' || b.status === 'Declined'
+  );
+
+  const displayedBookings =
+    bookingTab === 'upcoming'
+      ? upcomingBookings
+      : bookingTab === 'past'
+      ? pastBookings
+      : cancelledBookings;
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Bookings</h1>
 
-      {bookings.length > 0 ? (
+      {bookings.length > 0 && (
+        <div role="tablist" aria-label="Booking status tabs" className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { id: 'upcoming', label: 'Upcoming', count: upcomingBookings.length },
+              { id: 'past', label: 'Past', count: pastBookings.length },
+              { id: 'cancelled', label: 'Cancelled', count: cancelledBookings.length },
+            ] as const
+          ).map((t) => {
+            const active = bookingTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setBookingTab(t.id);
+                }}
+                className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
+                  active
+                    ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+                    : 'bg-[var(--eh-card)]/75 text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
+                }`}
+              >
+                {t.label} ({t.count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {displayedBookings.length > 0 ? (
         <div className="grid grid-cols-1 gap-4">
-          {bookings.map((booking) => {
+          {displayedBookings.map((booking) => {
             const existingReview = reviewsByBookingId[booking.id];
             const canRate =
-              (booking.isPast || booking.status === 'Completed') &&
+              booking.status === 'Completed' &&
               !booking.reviewed &&
               !existingReview;
             const canCancel = booking.status === 'Pending' || booking.status === 'Confirmed';
@@ -256,7 +322,13 @@ export function BookingsView({
                     </p>
                     <p className="text-[var(--eh-mute)] tabular-nums">
                       Deposit: {formatPhp(booking.depositAmount)} via {booking.paymentMethod}
+                      {booking.depositReference ? ` · Ref: ${booking.depositReference}` : ''}
                     </p>
+                    {booking.depositProofImage && (
+                      <p className="text-xs text-[var(--eh-ok)] font-medium">
+                        Receipt screenshot attached
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <p className="text-[var(--eh-ink)] font-medium">
                         {booking.eventDate} · {booking.eventTime}
@@ -355,7 +427,9 @@ export function BookingsView({
       ) : (
         <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-8 text-center">
           <p className="text-sm text-[var(--eh-mute)]">
-            No bookings yet. Find a supplier and send your first request.
+            {bookings.length === 0
+              ? 'No bookings yet. Find a supplier and send your first request.'
+              : `No ${bookingTab} bookings right now.`}
           </p>
         </div>
       )}
@@ -488,7 +562,26 @@ export function BookingsView({
                     {formatPhp(voucherTarget.depositAmount)} ({voucherTarget.paymentMethod})
                   </span>
                 </div>
+                {voucherTarget.depositReference && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--eh-mute)]">Payment Reference</span>
+                    <span className="font-mono font-semibold text-[var(--eh-ink)]">
+                      {voucherTarget.depositReference}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {voucherTarget.depositProofImage && (
+                <div className="pt-2 border-t border-[var(--eh-glass-border)] space-y-1.5">
+                  <span className="text-[11px] text-[var(--eh-mute)] block">Deposit Receipt</span>
+                  <img
+                    src={voucherTarget.depositProofImage}
+                    alt="Deposit receipt"
+                    className="w-full max-h-36 object-contain rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)]"
+                  />
+                </div>
+              )}
 
               <p className="text-[11px] text-[var(--eh-mute)] pt-2 leading-relaxed border-t border-[var(--eh-glass-border)]">
                 This voucher guarantees date reservation security under EventHub PH decline protection terms. Present this QR ref or code to {voucherTarget.supplierName} on event day.
@@ -526,38 +619,145 @@ export function BookingsView({
 
 interface MessagesViewProps {
   threads: ChatThread[];
+  unreadThreadIds?: Set<string>;
+  idSupportThread?: IdVerificationThread | null;
+  idStatus?: IdStatus;
+  hasUnreadIdSupport?: boolean;
   onOpenThread: (supplierId: string, threadId: string) => void;
+  onOpenIdSupport?: () => void;
 }
 
-export function MessagesView({ threads, onOpenThread }: MessagesViewProps) {
+export function MessagesView({
+  threads,
+  unreadThreadIds,
+  idSupportThread,
+  idStatus,
+  hasUnreadIdSupport = false,
+  onOpenThread,
+  onOpenIdSupport,
+}: MessagesViewProps) {
+  const showIdSupportCard = Boolean(
+    onOpenIdSupport && (idSupportThread || idStatus === 'pending' || idStatus === 'rejected')
+  );
+  const idTimeLabel = formatShortTime(idSupportThread?.updatedAt);
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Messages</h1>
 
+      {showIdSupportCard && onOpenIdSupport && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onOpenIdSupport();
+          }}
+          className={`w-full text-left rounded-2xl border p-4 backdrop-blur-[16px] active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10 ${
+            hasUnreadIdSupport
+              ? 'border-[var(--eh-brand)]/60 bg-[var(--eh-card)]/85'
+              : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--eh-ink)] truncate">
+                  Admin · ID Verification
+                </h2>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {idTimeLabel && (
+                <span className="text-[11px] text-[var(--eh-mute)] tabular-nums">
+                  {idTimeLabel}
+                </span>
+              )}
+              {idStatus && (
+                <span
+                  className={`text-[11px] font-semibold capitalize px-2 py-0.5 rounded-md border ${
+                    idStatus === 'verified'
+                      ? 'border-[var(--eh-ok)]/30 bg-[var(--eh-ok)]/10 text-[var(--eh-ok)]'
+                      : idStatus === 'rejected'
+                      ? 'border-[var(--eh-brand)]/30 bg-[var(--eh-brand)]/10 text-[var(--eh-brand)]'
+                      : 'border-[var(--eh-sun)]/35 bg-[var(--eh-sun)]/10 text-[var(--eh-sun)]'
+                  }`}
+                >
+                  {idStatus}
+                </span>
+              )}
+              {hasUnreadIdSupport && (
+                <span aria-label="Unread admin message" className="w-2.5 h-2.5 rounded-full bg-[var(--eh-brand)]" />
+              )}
+            </div>
+          </div>
+          <p
+            className={`text-sm mt-1.5 line-clamp-2 ${
+              hasUnreadIdSupport ? 'text-[var(--eh-ink)] font-medium' : 'text-[var(--eh-mute)]'
+            }`}
+          >
+            {idSupportThread?.lastMessage ||
+              (idStatus === 'rejected'
+                ? 'Your ID needs attention. Tap to message an administrator or re-upload.'
+                : 'Your ID is awaiting review. Tap to message an administrator.')}
+          </p>
+        </button>
+      )}
+
       {threads.length > 0 ? (
         <div className="space-y-3">
-          {threads.map((thread) => (
-            <button
-              key={thread.id}
-              type="button"
-              onClick={() => {
-                triggerHaptic(6);
-                onOpenThread(thread.supplierId, thread.id);
-              }}
-              className="w-full text-left rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 hover:border-[var(--eh-glass-border-hover)] active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[var(--eh-ink)]">{thread.supplierName}</h2>
-              </div>
-              <p className="text-sm text-[var(--eh-mute)] mt-1 line-clamp-1">{thread.lastMessage}</p>
-            </button>
-          ))}
+          {threads.map((thread) => {
+            const isUnread = Boolean(unreadThreadIds?.has(thread.id));
+            const timeLabel = formatShortTime(thread.updatedAt || thread.createdAt);
+            return (
+              <button
+                key={thread.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic(6);
+                  onOpenThread(thread.supplierId, thread.id);
+                }}
+                className={`w-full text-left rounded-2xl border backdrop-blur-[16px] p-4 active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10 ${
+                  isUnread
+                    ? 'border-[var(--eh-brand)]/55 bg-[var(--eh-card)]/85'
+                    : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[var(--eh-ink)] truncate">
+                    {thread.supplierName}
+                  </h2>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {timeLabel && (
+                      <span className="text-[11px] text-[var(--eh-mute)] tabular-nums">
+                        {timeLabel}
+                      </span>
+                    )}
+                    {isUnread && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--eh-brand)] px-2 py-0.5 text-[10px] font-bold text-white">
+                        New
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p
+                  className={`text-sm mt-1 line-clamp-1 ${
+                    isUnread ? 'text-[var(--eh-ink)] font-medium' : 'text-[var(--eh-mute)]'
+                  }`}
+                >
+                  {thread.lastMessage}
+                </p>
+              </button>
+            );
+          })}
         </div>
-      ) : (
+      ) : !showIdSupportCard ? (
         <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
           <p className="text-sm text-[var(--eh-mute)]">Message a supplier from their profile.</p>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -567,7 +767,7 @@ interface ChatViewProps {
   messages: ChatMessage[];
   currentUserUid: string;
   onBack: () => void;
-  onSendMessage: (text: string) => Promise<void>;
+  onSendMessage: (text: string, imageDataUrl?: string) => Promise<void>;
 }
 
 export function ChatView({
@@ -578,12 +778,243 @@ export function ChatView({
   onSendMessage,
 }: ChatViewProps) {
   const [draft, setDraft] = useState('');
+  const [attachedImage, setAttachedImage] = useState<string>('');
+  const [attachError, setAttachError] = useState<string>('');
+  const [sending, setSending] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleImagePick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAttachError('');
+    try {
+      const compressed = await compressImageFile(file, 800, 150000);
+      setAttachedImage(compressed);
+      triggerHaptic(6);
+    } catch {
+      setAttachError('Could not attach that photo. Try a smaller JPG or PNG image.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if ((!trimmed && !attachedImage) || sending) return;
+    triggerHaptic(6);
+    const nextImage = attachedImage || undefined;
+    setSending(true);
+    setDraft('');
+    setAttachedImage('');
+    setAttachError('');
+    try {
+      await onSendMessage(trimmed, nextImage);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-[calc(100dvh-4.75rem)] min-h-0">
+      <div className="flex items-center gap-3 pb-3.5 border-b border-[var(--eh-glass-border)] shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onBack();
+          }}
+          aria-label="Back"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer shadow-sm"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <h1 className="text-xl font-bold text-[var(--eh-ink)] truncate">{supplierName}</h1>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 space-y-2.5">
+        {messages.length === 0 ? (
+          <p className="text-sm text-[var(--eh-mute)]">
+            Say hello, ask about availability, or share venue layouts and motif pegs.
+          </p>
+        ) : (
+          messages.map((msg) => {
+            const isMine = msg.senderUid === currentUserUid && msg.senderRole === 'client';
+            const timeStr = formatBubbleTime(msg.createdAt);
+            return (
+              <div
+                key={msg.id}
+                className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed space-y-1.5 ${
+                  isMine
+                    ? 'ml-auto bg-[var(--eh-brand)] text-white shadow-sm'
+                    : 'mr-auto bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border)] text-[var(--eh-ink)] shadow-sm'
+                }`}
+              >
+                {msg.imageDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxSrc(msg.imageDataUrl || null)}
+                    aria-label="View attached photo full screen"
+                    className="block w-full overflow-hidden rounded-xl border border-black/10 cursor-pointer"
+                  >
+                    <img
+                      src={msg.imageDataUrl}
+                      alt={msg.text ? msg.text : 'Chat photo attachment'}
+                      className="w-full max-h-56 object-cover"
+                    />
+                  </button>
+                )}
+                {msg.text && <p>{msg.text}</p>}
+                {timeStr && (
+                  <p
+                    className={`text-[10px] tabular-nums ${
+                      isMine ? 'text-white/75 text-right' : 'text-[var(--eh-mute)]'
+                    }`}
+                  >
+                    {timeStr}
+                  </p>
+                )}
+              </div>
+            );
+          })
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="shrink-0 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/95 backdrop-blur-[16px] space-y-2">
+        {attachError && (
+          <p role="alert" className="text-xs text-[var(--eh-brand)] px-1">
+            {attachError}
+          </p>
+        )}
+
+        {attachedImage && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/80 p-2">
+            <img
+              src={attachedImage}
+              alt="Photo ready to send"
+              className="w-12 h-12 rounded-lg object-cover border border-[var(--eh-glass-border)] shrink-0"
+            />
+            <span className="text-xs text-[var(--eh-mute)] flex-1 truncate">
+              Photo attached — add a caption or tap send
+            </span>
+            <button
+              type="button"
+              onClick={() => setAttachedImage('')}
+              aria-label="Remove attached photo"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <label
+            aria-label="Attach photo"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-95 transition-all shrink-0 cursor-pointer"
+          >
+            <ImagePlus className="w-4 h-4 text-[var(--eh-brand)]" />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImagePick}
+              className="hidden"
+            />
+          </label>
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={() => setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 180)}
+            placeholder={attachedImage ? 'Add a caption (optional)' : 'Write a message'}
+            aria-label="Message"
+            className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] shadow-sm"
+          />
+          <button
+            type="submit"
+            disabled={(!draft.trim() && !attachedImage) || sending}
+            aria-label="Send message"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 disabled:opacity-40 active:scale-95 transition-all shrink-0 cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+            <span>Send</span>
+          </button>
+        </form>
+      </div>
+
+      {lightboxSrc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo preview"
+          onClick={() => setLightboxSrc(null)}
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxSrc(null)}
+            aria-label="Close photo preview"
+            className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 min-h-[44px] min-w-[44px] rounded-full bg-white/15 text-white inline-flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxSrc}
+            alt="Full screen chat attachment"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85dvh] rounded-2xl object-contain"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface IdSupportChatViewProps {
+  idStatus: IdStatus;
+  idType: string;
+  messages: IdVerificationMessage[];
+  onBack: () => void;
+  onSendMessage: (text: string) => Promise<void>;
+  onOpenReuploadId?: () => void;
+}
+
+export function IdSupportChatView({
+  idStatus,
+  idType,
+  messages,
+  onBack,
+  onSendMessage,
+  onOpenReuploadId,
+}: IdSupportChatViewProps) {
+  const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -600,38 +1031,99 @@ export function ChatView({
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-6.25rem)]">
-      <div className="flex items-center gap-3 pb-4 border-b border-[var(--eh-glass-border)]">
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic(6);
-            onBack();
-          }}
-          aria-label="Back"
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer shadow-sm"
+    <div className="flex flex-col h-[calc(100dvh-4.75rem)] min-h-0">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--eh-glass-border)] shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(6);
+              onBack();
+            }}
+            aria-label="Back"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer shadow-sm shrink-0"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-[var(--eh-ink)] truncate">Admin · ID Verification</h1>
+            <p className="text-xs text-[var(--eh-mute)] truncate">{idType}</p>
+          </div>
+        </div>
+
+        <span
+          className={`text-[11px] font-semibold capitalize px-2.5 py-1 rounded-lg border shrink-0 ${
+            idStatus === 'verified'
+              ? 'border-[var(--eh-ok)]/30 bg-[var(--eh-ok)]/10 text-[var(--eh-ok)]'
+              : idStatus === 'rejected'
+              ? 'border-[var(--eh-brand)]/30 bg-[var(--eh-brand)]/10 text-[var(--eh-brand)]'
+              : 'border-[var(--eh-sun)]/35 bg-[var(--eh-sun)]/10 text-[var(--eh-sun)]'
+          }`}
         >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <h1 className="text-xl font-bold text-[var(--eh-ink)]">{supplierName}</h1>
+          {idStatus}
+        </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-4 space-y-2.5">
+      {idStatus !== 'verified' && onOpenReuploadId && (
+        <div
+          className={`mt-3 shrink-0 rounded-2xl border p-3 flex items-center justify-between gap-3 ${
+            idStatus === 'rejected'
+              ? 'border-[var(--eh-brand)]/35 bg-[var(--eh-brand)]/10'
+              : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75'
+          }`}
+        >
+          <p className="text-xs text-[var(--eh-ink)] leading-snug">
+            {idStatus === 'rejected'
+              ? 'Your previous ID could not be verified. Upload a clearer photo.'
+              : 'Need to replace your submitted ID photo?'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(6);
+              onOpenReuploadId();
+            }}
+            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold px-3 py-2 shrink-0 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{idStatus === 'rejected' ? 'Re-upload ID' : 'Update ID'}</span>
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 space-y-2.5">
         {messages.length === 0 ? (
-          <p className="text-sm text-[var(--eh-mute)]">Say hello and ask about availability.</p>
+          <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 p-4 text-sm text-[var(--eh-mute)] leading-relaxed">
+            Any messages from the EventHub PH verification team about your {idType} will appear here. You can also send a note below.
+          </div>
         ) : (
           messages.map((msg) => {
-            const isMine = msg.senderUid === currentUserUid && msg.senderRole === 'client';
+            const isMine = msg.senderRole === 'user';
+            const timeStr = formatBubbleTime(msg.createdAt);
             return (
               <div
                 key={msg.id}
-                className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                   isMine
                     ? 'ml-auto bg-[var(--eh-brand)] text-white shadow-sm'
                     : 'mr-auto bg-[var(--eh-card)]/80 backdrop-blur-[16px] border border-[var(--eh-glass-border)] text-[var(--eh-ink)] shadow-sm'
                 }`}
               >
-                {msg.text}
+                {!isMine && (
+                  <p className="text-[11px] font-semibold text-[var(--eh-brand)] mb-0.5">
+                    EventHub Admin
+                  </p>
+                )}
+                <p>{msg.text}</p>
+                {timeStr && (
+                  <p
+                    className={`mt-1 text-[10px] tabular-nums ${
+                      isMine ? 'text-white/75 text-right' : 'text-[var(--eh-mute)]'
+                    }`}
+                  >
+                    {timeStr}
+                  </p>
+                )}
               </div>
             );
           })
@@ -641,13 +1133,14 @@ export function ChatView({
 
       <form
         onSubmit={handleSubmit}
-        className="pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--eh-glass-border)] flex items-center gap-2.5"
+        className="shrink-0 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/95 backdrop-blur-[16px] flex items-center gap-2.5"
       >
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Write a message"
-          aria-label="Message"
+          onFocus={() => setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 180)}
+          placeholder="Reply to verification team"
+          aria-label="Reply to verification team"
           className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] shadow-sm"
         />
         <button

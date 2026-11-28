@@ -5,6 +5,7 @@ import {
   Briefcase,
   CalendarCheck2,
   Compass,
+  Download,
   LogOut,
   MessageSquare,
   Moon,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Upload,
   User,
 } from 'lucide-react';
 import type { AppTab, UserAccount } from '../types';
@@ -34,6 +36,9 @@ interface NavigationProps {
   onToggleTheme: () => void;
   onOpenSupplierDashboard: () => void;
   onOpenAdminDashboard: () => void;
+  onOpenIdReupload?: () => void;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
   onSignOut: () => void;
 }
 
@@ -60,6 +65,9 @@ export function TopBar({
   onToggleTheme,
   onOpenSupplierDashboard,
   onOpenAdminDashboard,
+  onOpenIdReupload,
+  canInstallApp = false,
+  onInstallApp,
   onSignOut,
 }: NavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -176,11 +184,38 @@ export function TopBar({
                 <p className="text-xs text-[var(--eh-mute)] truncate">{userAccount.email}</p>
                 <p className="mt-1 text-xs text-[var(--eh-mute)]">
                   ID status:{' '}
-                  <span className="font-medium text-[var(--eh-ink)] capitalize">{userAccount.idStatus}</span>
+                  <span
+                    className={`font-semibold capitalize ${
+                      userAccount.idStatus === 'verified'
+                        ? 'text-[var(--eh-ok)]'
+                        : userAccount.idStatus === 'rejected'
+                        ? 'text-[var(--eh-brand)]'
+                        : 'text-[var(--eh-sun)]'
+                    }`}
+                  >
+                    {userAccount.idStatus}
+                  </span>
                 </p>
               </div>
 
               <div className="py-1 space-y-0.5">
+                {userAccount.idStatus !== 'verified' && onOpenIdReupload && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      onOpenIdReupload();
+                      setMenuOpen(false);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-[var(--eh-brand)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>
+                      {userAccount.idStatus === 'rejected' ? 'Re-upload ID' : 'Update ID photo'}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -194,6 +229,22 @@ export function TopBar({
                   {isDark ? <Sun className="w-4 h-4 text-[var(--eh-sun)]" /> : <Moon className="w-4 h-4" />}
                   <span>{isDark ? 'Switch to light mode' : 'Switch to dark mode'}</span>
                 </button>
+
+                {canInstallApp && onInstallApp && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      onInstallApp();
+                      setMenuOpen(false);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-[var(--eh-brand)]" />
+                    <span>Install EventHub PH</span>
+                  </button>
+                )}
 
                 {isApprovedSupplier && (
                   <button
@@ -271,9 +322,12 @@ export function MobileBottomNav({
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = isTabActive && activeTab === item.id;
-        const showDot =
-          (item.id === 'notifications' && unreadNotificationCount > 0) ||
-          (item.id === 'messages' && unreadMessageCount > 0);
+        const badgeCount =
+          item.id === 'notifications'
+            ? unreadNotificationCount
+            : item.id === 'messages'
+            ? unreadMessageCount
+            : 0;
         return (
           <button
             key={item.id}
@@ -292,18 +346,20 @@ export function MobileBottomNav({
                 className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2px] rounded-full bg-[var(--eh-accent)]"
               />
             )}
-            <span className="relative w-8 h-6 flex items-center justify-center">
+            <span className="relative w-9 h-6 flex items-center justify-center">
               <Icon
                 className={`w-[19px] h-[19px] ${
                   active ? 'text-[var(--eh-accent)]' : 'text-[var(--eh-icon-muted)]'
                 }`}
                 strokeWidth={active ? 1.85 : 1.5}
               />
-              {showDot && (
+              {badgeCount > 0 && (
                 <span
-                  aria-label="New updates"
-                  className="absolute -top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--eh-accent)] ring-2 ring-[var(--eh-card)]"
-                />
+                  aria-label={`${badgeCount} unread`}
+                  className="absolute -top-1 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--eh-accent)] text-white text-[9px] font-bold leading-none flex items-center justify-center tabular-nums ring-2 ring-[var(--eh-card)]"
+                >
+                  {badgeCount > 9 ? '9+' : badgeCount}
+                </span>
               )}
             </span>
             <span className="whitespace-nowrap leading-none">{item.mobileLabel || item.label}</span>

@@ -7,7 +7,7 @@ import {
   matchesLocation,
   PENINSULA_LOCATION_GROUPS,
 } from '../data/suppliers';
-import type { Booking, Supplier } from '../types';
+import type { AdCampaign, Booking, Supplier } from '../types';
 import { triggerHaptic } from '../utils/haptics';
 import { AllCategoryIcon, CATEGORY_ICON_MAP } from './CategoryIcons';
 import { SpringSheet } from './SpringSheet';
@@ -56,6 +56,7 @@ interface ExploreViewProps {
   existingBookings?: Booking[];
   categories: readonly string[];
   favorites: Set<string>;
+  ads: AdCampaign[];
   isSupplierViewer?: boolean;
   shouldHidePricing?: (supplier: Supplier) => boolean;
   query: string;
@@ -164,6 +165,7 @@ export function ExploreView({
   existingBookings = [],
   categories,
   favorites,
+  ads,
   isSupplierViewer = false,
   shouldHidePricing,
   query,
@@ -186,6 +188,22 @@ export function ExploreView({
   const [locationGroupTab, setLocationGroupTab] = useState<'all' | 'cities' | 'zdn' | 'zds' | 'zsib'>('all');
   const carouselRef = useRef<HTMLDivElement>(null);
   const todayIso = useMemo(() => getTodayIso(), []);
+
+  const approvedAds = useMemo(
+    () => ads.filter((a) => a.status === 'Approved' || a.status === 'Active'),
+    [ads]
+  );
+  const combinedBanners = useMemo(() => {
+    const adBanners = approvedAds.map((ad) => ({
+      id: ad.id,
+      kicker: 'Sponsored Partner',
+      title: ad.headline,
+      actionLabel: `View ${ad.supplierName}`,
+      supplierId: ad.supplierId,
+      image: ad.creatives[0] || SPOTLIGHT_BANNERS[0].image,
+    }));
+    return [...adBanners, ...SPOTLIGHT_BANNERS];
+  }, [approvedAds]);
 
   const effectivePriceRange = isSupplierViewer ? 'all' : filters.priceRange;
   const effectiveSortBy =
@@ -487,13 +505,17 @@ export function ExploreView({
           onScroll={handleCarouselScroll}
           className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl"
         >
-          {SPOTLIGHT_BANNERS.map((banner) => (
+          {combinedBanners.map((banner) => (
             <button
               key={banner.id}
               type="button"
               onClick={() => {
                 triggerHaptic(8);
-                onCategoryChange(banner.categoryTarget);
+                if ('supplierId' in banner && banner.supplierId) {
+                  onOpenSupplier(banner.supplierId);
+                } else if ('categoryTarget' in banner && banner.categoryTarget) {
+                  onCategoryChange(banner.categoryTarget);
+                }
               }}
               className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
             >
@@ -519,7 +541,7 @@ export function ExploreView({
         </div>
 
         <div className="flex justify-center gap-1.5 mt-2" aria-hidden="true">
-          {SPOTLIGHT_BANNERS.map((b, i) => (
+          {combinedBanners.map((b, i) => (
             <span
               key={b.id}
               className={`h-1 rounded-full transition-all ${

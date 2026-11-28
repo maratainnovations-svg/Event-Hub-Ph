@@ -241,6 +241,14 @@
           "type": "string",
           "enum": ["GCash", "Maya", "Credit or debit card"]
         },
+        "depositReference": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "depositProofImage": {
+          "type": "string",
+          "maxLength": 160000
+        },
         "eventDate": {
           "type": "string",
           "minLength": 4,
@@ -366,6 +374,10 @@
           "type": "string",
           "maxLength": 500
         },
+        "lastSenderRole": {
+          "type": "string",
+          "enum": ["client", "supplier"]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -403,8 +415,12 @@
         },
         "text": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 1000
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 180000
         },
         "createdAt": {
           "type": "string",
@@ -588,6 +604,140 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "IdVerificationThread": {
+      "title": "IdVerificationThread",
+      "description": "Direct support messaging thread between an administrator and a user awaiting ID verification.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "lastMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "lastSenderRole": {
+          "type": "string",
+          "enum": ["admin", "user"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userUid", "userName", "userEmail", "lastMessage", "lastSenderRole", "createdAt", "updatedAt"]
+    },
+    "IdVerificationMessage": {
+      "title": "IdVerificationMessage",
+      "description": "Individual message inside an admin-to-user ID verification thread.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["admin", "user"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userUid", "senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Supplier promoted ad campaign with budget ₱100–₱20,000, 1-5 JPEG creatives, and admin approval.",
+      "type": "object",
+      "properties": {
+        "supplierId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "supplierName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "headline": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "budget": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["GCash", "Maya", "Credit or debit card"]
+        },
+        "depositReference": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "creatives": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected", "Active", "Completed"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["supplierId", "supplierName", "ownerUid", "headline", "budget", "paymentMethod", "creatives", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -634,6 +784,18 @@
     "/platformSettings/{settingId}": {
       "schema": { "$ref": "#/entities/PlatformSetting" },
       "description": "Global platform configuration (commission rate)."
+    },
+    "/idVerificationChats/{userId}": {
+      "schema": { "$ref": "#/entities/IdVerificationThread" },
+      "description": "Admin-to-user support conversation threads for accounts waiting on ID verification."
+    },
+    "/idVerificationChats/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/IdVerificationMessage" },
+      "description": "Messages inside an admin-to-user ID verification support thread."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Supplier promoted ad campaigns reviewed by admins."
     }
   }
 }

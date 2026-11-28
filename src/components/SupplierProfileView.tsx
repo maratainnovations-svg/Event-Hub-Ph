@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Expand,
   Flag,
   Heart,
   MessageSquare,
   Play,
+  ShieldAlert,
   Star,
   X,
 } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
-import type { Review, Supplier, SupplierMediaItem } from '../types';
+import type { Booking, IdStatus, Review, Supplier, SupplierMediaItem } from '../types';
+import { getSupplierResponseStats } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
 import { SpringSheet } from './SpringSheet';
 
@@ -23,12 +27,21 @@ interface SupplierProfileViewProps {
   reviewCount: number;
   reviews: Review[];
   mediaItems: SupplierMediaItem[];
+  existingBookings?: Booking[];
+  preferredDateIso?: string;
+  isIdVerified?: boolean;
+  idStatus?: IdStatus;
   hasOpenReport?: boolean;
   hidePricing?: boolean;
   onBack: () => void;
   onToggleSave: (supplierId: string) => void;
-  onStartBooking: (supplierId: string, initialPkgIndex?: number) => void;
+  onStartBooking: (
+    supplierId: string,
+    initialPkgIndex?: number,
+    initialEventDate?: string
+  ) => void;
   onOpenChat: (supplierId: string) => void;
+  onOpenIdVerification?: () => void;
   onReportSupplier: (supplier: Supplier) => void;
 }
 
@@ -46,12 +59,17 @@ export function SupplierProfileView({
   reviewCount,
   reviews,
   mediaItems,
+  existingBookings = [],
+  preferredDateIso,
+  isIdVerified = true,
+  idStatus = 'verified',
   hasOpenReport = false,
   hidePricing = false,
   onBack,
   onToggleSave,
   onStartBooking,
   onOpenChat,
+  onOpenIdVerification,
   onReportSupplier,
 }: SupplierProfileViewProps) {
   const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
@@ -59,7 +77,69 @@ export function SupplierProfileView({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [packageSheetOpen, setPackageSheetOpen] = useState(false);
   const [selectedPkgIndex, setSelectedPkgIndex] = useState(0);
+  const [pickedPreviewDateIso, setPickedPreviewDateIso] = useState<string | undefined>(preferredDateIso);
   const galleryRef = useRef<HTMLDivElement>(null);
+
+  const responseStats = useMemo(() => getSupplierResponseStats(supplier), [supplier]);
+
+  const upcomingAvailability = useMemo(() => {
+    const blockedSet = new Set(supplier.blockedDates || []);
+    const counts = new Map<string, number>();
+    for (const b of existingBookings) {
+      if (b.supplierId === supplier.id && (b.status === 'Pending' || b.status === 'Confirmed')) {
+        counts.set(b.eventDate, (counts.get(b.eventDate) || 0) + 1);
+      }
+    }
+    const maxPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+    const today = new Date();
+    const list: { iso: string; dayLabel: string; monthDay: string; open: boolean; isPreferred: boolean }[] = [];
+
+    const checkDate = (d: Date, isPreferred = false) => {
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const day = d.getDate();
+      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const legacyCount = y === 2026 && m === 11 && supplier.bookedDays.includes(day) ? 1 : 0;
+      const activeCount = counts.get(label) || 0;
+      const total = activeCount + (activeCount === 0 ? legacyCount : 0);
+      const open = !blockedSet.has(iso) && total < maxPerDay;
+      return {
+        iso,
+        dayLabel: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        monthDay: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        open,
+        isPreferred,
+      };
+    };
+
+    const seen = new Set<string>();
+    if (preferredDateIso) {
+      const parts = preferredDateIso.split('-').map(Number);
+      if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
+        const prefDate = new Date(parts[0], parts[1] - 1, parts[2]);
+        const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        if (prefDate >= todayStart) {
+          const entry = checkDate(prefDate, true);
+          seen.add(entry.iso);
+          list.push(entry);
+        }
+      }
+    }
+
+    for (let offset = 0; offset < 14; offset++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+      const entry = checkDate(d, false);
+      if (!seen.has(entry.iso)) {
+        seen.add(entry.iso);
+        list.push(entry);
+      }
+    }
+    return list;
+  }, [existingBookings, preferredDateIso, supplier]);
+
+  const openDatesCount = upcomingAvailability.filter((d) => d.open).length;
+  const nextOpenDate = upcomingAvailability.find((d) => d.open);
 
   const initials = supplier.name
     .split(' ')
@@ -125,11 +205,12 @@ export function SupplierProfileView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxIndex, slides.length]);
 
-  const openPackagePicker = (preselectIdx = 0) => {
+  const openPackagePicker = (preselectIdx = 0, dateIso?: string) => {
     triggerHaptic(8);
     setSelectedPkgIndex(
       preselectIdx >= 0 && preselectIdx < supplier.packages.length ? preselectIdx : 0
     );
+    setPickedPreviewDateIso(dateIso ?? preferredDateIso);
     setPackageSheetOpen(true);
   };
 
@@ -307,6 +388,14 @@ export function SupplierProfileView({
               </div>
               <p className="text-[15px] text-[var(--eh-ink)] leading-relaxed">{supplier.bio}</p>
 
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 px-2.5 py-1 text-xs text-[var(--eh-ink)]">
+                  <Clock className="w-3.5 h-3.5 text-[var(--eh-ok)]" />
+                  <span className="font-medium">{responseStats.replySpeedLabel}</span>
+                  <span className="text-[var(--eh-mute)]">· {responseStats.responseRate}% response</span>
+                </span>
+              </div>
+
               {supplier.allowsDoubleBooking && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-[16px] px-3.5 py-2.5 flex items-start gap-3 text-xs text-[var(--eh-ink)]">
                   <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 mt-1 animate-pulse" />
@@ -323,6 +412,73 @@ export function SupplierProfileView({
               )}
             </div>
           </div>
+
+          {!isIdVerified && !hidePricing && (
+            <div className="rounded-2xl border border-[var(--eh-sun)]/35 bg-[var(--eh-sun)]/10 backdrop-blur-[16px] p-4 flex items-start gap-3 shadow-sm">
+              <ShieldAlert className="w-5 h-5 text-[var(--eh-sun)] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-xs font-semibold text-[var(--eh-ink)]">
+                  ID verification {idStatus === 'rejected' ? 'needs re-upload' : 'pending review'}
+                </p>
+                <p className="text-xs text-[var(--eh-mute)] leading-relaxed">
+                  You can save and message {supplier.name} now. Sending a booking deposit unlocks once an admin verifies your ID.
+                </p>
+                {onOpenIdVerification && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      onOpenIdVerification();
+                    }}
+                    className="min-h-[40px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)] px-3.5 py-1.5 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer"
+                  >
+                    {idStatus === 'rejected' ? 'Re-upload ID & check status' : 'Check ID verification'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Next Open Dates Preview */}
+          {!hidePricing && (
+            <section className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />
+                  <h2 className="text-sm font-bold text-[var(--eh-ink)] truncate">
+                    Availability preview
+                  </h2>
+                </div>
+                <span className="text-[11px] font-medium text-[var(--eh-mute)] shrink-0 tabular-nums">
+                  {nextOpenDate
+                    ? `Next open ${nextOpenDate.monthDay} · ${openDatesCount}/${upcomingAvailability.length}`
+                    : 'Check calendar'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {upcomingAvailability.map((slot) => (
+                  <button
+                    key={slot.iso}
+                    type="button"
+                    disabled={!slot.open}
+                    onClick={() => openPackagePicker(0, slot.iso)}
+                    className={`min-h-[54px] min-w-[68px] px-2.5 py-1.5 rounded-xl border flex flex-col items-center justify-center text-center shrink-0 transition-all ${
+                      !slot.open
+                        ? 'opacity-40 line-through border-[var(--eh-line)] bg-[var(--eh-bg)]/50 text-[var(--eh-mute)] cursor-not-allowed'
+                        : slot.isPreferred
+                        ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/15 text-[var(--eh-brand)] font-semibold cursor-pointer active:scale-95'
+                        : 'border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer active:scale-95'
+                    }`}
+                  >
+                    <span className="text-[10px] uppercase tracking-wide text-[var(--eh-mute)]">
+                      {slot.isPreferred ? 'Target' : slot.dayLabel}
+                    </span>
+                    <span className="text-xs font-bold tabular-nums">{slot.monthDay}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Packages */}
           <section className="space-y-3">
@@ -570,17 +726,37 @@ export function SupplierProfileView({
                   {formatPhp(selectedDeposit)}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic(10);
-                  setPackageSheetOpen(false);
-                  onStartBooking(supplier.id, selectedPkgIndex);
-                }}
-                className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
-              >
-                Continue to Date · {formatPhp(selectedPackage.price)}
-              </button>
+              {!isIdVerified ? (
+                <div className="rounded-xl border border-[var(--eh-sun)]/35 bg-[var(--eh-sun)]/10 p-3 space-y-2">
+                  <p className="text-xs text-[var(--eh-ink)] leading-relaxed">
+                    Wait for admin ID approval before paying a deposit. You can message {supplier.name} in the meantime.
+                  </p>
+                  {onOpenIdVerification && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPackageSheetOpen(false);
+                        onOpenIdVerification();
+                      }}
+                      className="w-full min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 py-2 cursor-pointer"
+                    >
+                      Open ID Verification
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(10);
+                    setPackageSheetOpen(false);
+                    onStartBooking(supplier.id, selectedPkgIndex, pickedPreviewDateIso);
+                  }}
+                  className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  Continue to Date · {formatPhp(selectedPackage.price)}
+                </button>
+              )}
             </div>
           )}
         </div>

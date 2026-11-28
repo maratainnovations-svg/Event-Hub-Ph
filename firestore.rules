@@ -132,7 +132,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'clientUid', 'clientName', 'supplierId', 'supplierName', 'supplierOwnerUid',
           'packageIndex', 'packageName', 'packagePrice', 'depositAmount',
-          'paymentMethod', 'eventDate', 'eventTime', 'venue', 'guests', 'note',
+          'paymentMethod', 'depositReference', 'depositProofImage',
+          'eventDate', 'eventTime', 'venue', 'guests', 'note',
           'status', 'isPast', 'reviewed', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.clientUid) &&
@@ -145,6 +146,8 @@ service cloud.firestore {
         data.packagePrice is number && data.packagePrice > 0 &&
         data.depositAmount is number && data.depositAmount > 0 &&
         data.paymentMethod in ['GCash', 'Maya', 'Credit or debit card'] &&
+        (!('depositReference' in data) || (data.depositReference is string && data.depositReference.size() <= 60)) &&
+        (!('depositProofImage' in data) || (data.depositProofImage is string && data.depositProofImage.size() <= 160000)) &&
         data.eventDate is string && data.eventDate.size() >= 4 && data.eventDate.size() <= 40 &&
         data.eventTime in ['Morning', 'Afternoon', 'Evening'] &&
         (!('venue' in data) || (data.venue is string && data.venue.size() <= 160)) &&
@@ -184,7 +187,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'clientUid', 'clientName', 'supplierId', 'supplierName',
-          'supplierOwnerUid', 'lastMessage', 'createdAt', 'updatedAt'
+          'supplierOwnerUid', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.clientUid) &&
         data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
@@ -192,6 +195,7 @@ service cloud.firestore {
         data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
         isValidId(data.supplierOwnerUid) &&
         data.lastMessage is string && data.lastMessage.size() <= 500 &&
+        (!('lastSenderRole' in data) || data.lastSenderRole in ['client', 'supplier']) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -201,12 +205,49 @@ service cloud.firestore {
           'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'createdAt'
+          'senderUid', 'senderRole', 'clientUid', 'supplierOwnerUid', 'text', 'imageDataUrl', 'createdAt'
         ]) &&
         isValidId(data.senderUid) &&
         data.senderRole in ['client', 'supplier'] &&
         isValidId(data.clientUid) &&
         isValidId(data.supplierOwnerUid) &&
+        data.text is string && data.text.size() <= 1000 &&
+        (!('imageDataUrl' in data) || (
+          data.imageDataUrl is string &&
+          data.imageDataUrl.size() >= 10 &&
+          data.imageDataUrl.size() <= 180000
+        )) &&
+        (data.text.size() >= 1 || ('imageDataUrl' in data)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIdVerificationChat(data) {
+      return data.keys().hasAll([
+          'userUid', 'userName', 'userEmail', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'userName', 'userEmail', 'lastMessage', 'lastSenderRole', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userUid) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() <= 180 &&
+        data.lastMessage is string && data.lastMessage.size() >= 1 && data.lastMessage.size() <= 500 &&
+        data.lastSenderRole in ['admin', 'user'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIdVerificationMessage(data) {
+      return data.keys().hasAll([
+          'userUid', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'senderUid', 'senderName', 'senderRole', 'text', 'createdAt'
+        ]) &&
+        isValidId(data.userUid) &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderRole in ['admin', 'user'] &&
         data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
         data.createdAt is timestamp;
     }
@@ -236,6 +277,31 @@ service cloud.firestore {
         data.keys().hasOnly(['commissionRate', 'updatedBy', 'updatedAt']) &&
         data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50 &&
         isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdCampaign(data) {
+      return data.keys().hasAll([
+          'supplierId', 'supplierName', 'ownerUid', 'headline', 'budget',
+          'paymentMethod', 'creatives', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'supplierId', 'supplierName', 'ownerUid', 'headline', 'budget',
+          'paymentMethod', 'depositReference', 'creatives', 'status',
+          'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.supplierId) &&
+        data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
+        isValidId(data.ownerUid) &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 140 &&
+        data.budget is number && data.budget >= 100 && data.budget <= 20000 &&
+        data.paymentMethod in ['GCash', 'Maya', 'Credit or debit card'] &&
+        (!('depositReference' in data) || (data.depositReference is string && data.depositReference.size() <= 60)) &&
+        data.creatives is list && data.creatives.size() >= 1 && data.creatives.size() <= 5 &&
+        data.creatives[0] is string && data.creatives[0].size() <= 180000 &&
+        data.status in ['Pending', 'Approved', 'Rejected', 'Active', 'Completed'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+        data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -293,8 +359,11 @@ service cloud.firestore {
             (incoming().diff(existing()).affectedKeys().hasOnly(['favorites', 'updatedAt'])) ||
             (incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'termsAccepted', 'dob', 'idType', 'idExpiry',
-              'idNoExpiry', 'idFileName', 'idImagePreview', 'idSubmitted', 'updatedAt'
-            ]) && incoming().idStatus == existing().idStatus)
+              'idNoExpiry', 'idFileName', 'idImagePreview', 'idSubmitted', 'idStatus', 'updatedAt'
+            ]) && (
+              incoming().idStatus == existing().idStatus ||
+              (existing().idStatus == 'rejected' && incoming().idStatus == 'pending')
+            ))
           ))
         );
       allow delete: if isAdmin() && isValidId(userId);
@@ -369,10 +438,16 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(bookingId) &&
         isValidBooking(incoming()) &&
         incoming().clientUid == request.auth.uid &&
-        (isAdmin() || (incoming().status == 'Pending' && incoming().isPast == false)) &&
         incoming().reviewed == false &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().status == 'Pending' &&
+            incoming().isPast == false &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.idStatus == 'verified'
+          )
+        );
       allow update: if isVerifiedUser() && isValidId(bookingId) &&
         isValidBooking(incoming()) &&
         incoming().clientUid == existing().clientUid &&
@@ -389,7 +464,7 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly(['reviewed', 'updatedAt']) &&
               existing().reviewed == false &&
               incoming().reviewed == true &&
-              (existing().isPast == true || existing().status == 'Completed')) ||
+              existing().status == 'Completed') ||
             (existing().supplierOwnerUid == request.auth.uid &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isPast', 'updatedAt']) &&
               incoming().status in ['Confirmed', 'Declined', 'Completed'])
@@ -409,8 +484,7 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientUid == request.auth.uid &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == false &&
-        (get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.isPast == true ||
-         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed') &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed' &&
         getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == true;
       allow update, delete: if isAdmin() && isValidId(reviewId);
     }
@@ -430,6 +504,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(chatId) &&
         isValidChatThread(incoming()) &&
         incoming().clientUid == request.auth.uid &&
+        (!('lastSenderRole' in incoming()) || incoming().lastSenderRole == 'client') &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidId(chatId) &&
@@ -442,7 +517,10 @@ service cloud.firestore {
         (existing().clientUid == request.auth.uid ||
          existing().supplierOwnerUid == request.auth.uid ||
          isAdmin()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+        (!('lastSenderRole' in incoming()) ||
+         (incoming().lastSenderRole == 'client' && existing().clientUid == request.auth.uid) ||
+         (incoming().lastSenderRole == 'supplier' && (existing().supplierOwnerUid == request.auth.uid || isAdmin()))) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(chatId);
 
       match /messages/{messageId} {
@@ -470,6 +548,46 @@ service cloud.firestore {
             (incoming().senderRole == 'supplier' && (incoming().supplierOwnerUid == request.auth.uid || isAdmin()))
           );
         allow update, delete: if isAdmin() && isValidId(chatId) && isValidId(messageId);
+      }
+    }
+
+    match /idVerificationChats/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) &&
+        isValidIdVerificationChat(incoming()) &&
+        incoming().userUid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) && incoming().lastSenderRole == 'user') ||
+          (isAdmin() && incoming().lastSenderRole == 'admin')
+        ) &&
+        exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if isVerifiedUser() && isValidId(userId) &&
+        isValidIdVerificationChat(incoming()) &&
+        incoming().userUid == existing().userUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'updatedAt']) && (
+          (isOwner(userId) && incoming().lastSenderRole == 'user') ||
+          (isAdmin() && incoming().lastSenderRole == 'admin')
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) &&
+          isValidIdVerificationMessage(incoming()) &&
+          incoming().userUid == userId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            (isOwner(userId) && incoming().senderRole == 'user') ||
+            (isAdmin() && incoming().senderRole == 'admin')
+          ) &&
+          existsAfter(/databases/$(database)/documents/idVerificationChats/$(userId)) &&
+          getAfter(/databases/$(database)/documents/idVerificationChats/$(userId)).data.userUid == userId;
+        allow update, delete: if isAdmin() && isValidId(userId) && isValidId(messageId);
       }
     }
 
@@ -534,6 +652,42 @@ service cloud.firestore {
         incoming().updatedBy == request.auth.uid &&
         incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && isSignedIn() && (
+        resource == null ||
+        existing().status in ['Approved', 'Active'] ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.status in ['Approved', 'Active'] ||
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(adId) &&
+        isValidAdCampaign(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) &&
+        get(/databases/$(database)/documents/suppliers/$(incoming().supplierId)).data.ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(adId) &&
+        isValidAdCampaign(incoming()) &&
+        incoming().supplierId == existing().supplierId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid &&
+           existing().status in ['Pending', 'Rejected'] &&
+           incoming().status == 'Pending' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['headline', 'budget', 'paymentMethod', 'depositReference', 'creatives', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(adId);
     }
   }
 }

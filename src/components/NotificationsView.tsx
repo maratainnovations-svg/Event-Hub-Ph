@@ -19,6 +19,7 @@ export interface NotificationItem {
   target:
     | { type: 'bookings' }
     | { type: 'chat'; supplierId: string; threadId: string }
+    | { type: 'idSupportChat' }
     | { type: 'supplierPortal' }
     | { type: 'none' };
 }

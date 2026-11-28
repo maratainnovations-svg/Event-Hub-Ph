@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="ehGlow" cx="52%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#FF007A" stop-opacity="0.24" />
+      <stop offset="65%" stop-color="#0D0F13" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ehPink" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF1E8A" />
+      <stop offset="100%" stop-color="#D90468" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed dark canvas (safe for maskable cropping) -->
+  <rect width="512" height="512" fill="#0D0F13" />
+  <rect width="512" height="512" fill="url(#ehGlow)" />
+
+  <!-- Signature EventHub PH magenta orbit swoosh inside safe zone -->
+  <path
+    d="M112 344 C92 312, 120 248, 198 202 C282 152, 368 148, 390 182 C402 200, 386 232, 352 260 C376 226, 376 202, 364 190 C340 168, 266 180, 198 220 C138 256, 108 308, 126 334 C142 356, 200 358, 272 332 C202 368, 132 372, 112 344 Z"
+    fill="url(#ehPink)"
+  />
+
+  <!-- Stylized italic 'E' (white) -->
+  <path
+    d="M146 218 L244 218 L238 248 L178 248 L173 272 L226 272 L220 300 L167 300 L161 326 L224 326 L218 356 L118 356 Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Stylized italic 'H' (magenta) -->
+  <path
+    d="M256 218 L294 218 L283 271 L331 271 L342 218 L380 218 L352 356 L314 356 L325 301 L277 301 L266 356 L228 356 Z"
+    fill="url(#ehPink)"
+  />
+
+  <!-- Calendar icon badge top-right -->
+  <g transform="translate(310, 120)">
+    <rect x="0" y="10" width="66" height="54" rx="11" fill="#0D0F13" stroke="#FFFFFF" stroke-width="7" />
+    <rect x="15" y="0" width="7" height="18" rx="3.5" fill="#FFFFFF" />
+    <rect x="44" y="0" width="7" height="18" rx="3.5" fill="#FFFFFF" />
+    <rect x="13" y="26" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+    <rect x="28" y="26" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+    <rect x="43" y="26" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+    <rect x="13" y="40" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+    <rect x="28" y="40" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+    <rect x="43" y="40" width="10" height="9" rx="2.5" fill="#FF1E8A" />
+  </g>
+
+  <!-- Signature 4-point sparkle -->
+  <path
+    d="M398 156 L404 174 L422 180 L404 186 L398 204 L392 186 L374 180 L392 174 Z"
+    fill="#FF1E8A"
+  />
+</svg>

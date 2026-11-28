@@ -56,6 +56,8 @@ export interface Supplier {
   allowsDoubleBooking?: boolean;
   maxBookingsPerDay?: number;
   doubleBookingNote?: string;
+  responseRate?: number;
+  replySpeedLabel?: string;
 }
 
 export interface SupplierMediaItem {
@@ -81,6 +83,8 @@ export interface Booking {
   packagePrice: number;
   depositAmount: number;
   paymentMethod: PaymentMethod;
+  depositReference?: string;
+  depositProofImage?: string;
   eventDate: string;
   eventTime: EventTime;
   venue?: string;
@@ -115,6 +119,7 @@ export interface ChatThread {
   supplierName: string;
   supplierOwnerUid: string;
   lastMessage: string;
+  lastSenderRole?: 'client' | 'supplier';
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -126,6 +131,7 @@ export interface ChatMessage {
   clientUid: string;
   supplierOwnerUid: string;
   text: string;
+  imageDataUrl?: string;
   createdAt?: unknown;
 }
 
@@ -167,12 +173,53 @@ export interface PlatformSetting {
   updatedAt?: unknown;
 }
 
+export interface IdVerificationThread {
+  id: string;
+  userUid: string;
+  userName: string;
+  userEmail: string;
+  lastMessage: string;
+  lastSenderRole: 'admin' | 'user';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface IdVerificationMessage {
+  id: string;
+  userUid: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: 'admin' | 'user';
+  text: string;
+  createdAt?: unknown;
+}
+
+export type AdStatus = 'Pending' | 'Approved' | 'Rejected' | 'Active' | 'Completed';
+
+export interface AdCampaign {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  ownerUid: string;
+  headline: string;
+  budget: number;
+  paymentMethod: PaymentMethod;
+  depositReference?: string;
+  creatives: string[]; // 1 to 5 JPEG pictures
+  status: AdStatus;
+  adminNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+
 export type AppTab = 'home' | 'saved' | 'bookings' | 'messages' | 'notifications';
 export type ActiveView =
   | { kind: 'tab' }
   | { kind: 'profile'; supplierId: string }
-  | { kind: 'booking'; supplierId: string; initialPackageIndex?: number }
+  | { kind: 'booking'; supplierId: string; initialPackageIndex?: number; initialEventDate?: string }
   | { kind: 'bookingDone'; supplierId: string }
   | { kind: 'chat'; supplierId: string; threadId?: string }
+  | { kind: 'idSupportChat' }
   | { kind: 'supplierDashboard'; previewOnly: boolean }
   | { kind: 'adminDashboard'; previewOnly: boolean };

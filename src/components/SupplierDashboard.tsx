@@ -10,18 +10,22 @@ import {
   Play,
   Send,
   Video,
+  X,
   XCircle,
 } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
 import type {
+  AdCampaign,
   Booking,
   BookingStatus,
   ChatMessage,
   ChatThread,
+  PaymentMethod,
   Supplier,
   SupplierMediaItem,
   SupplierPackage,
 } from '../types';
+import { formatBubbleTime, formatShortTime } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
 import { compressImageFile, readVideoThumbnailOrUrl } from '../utils/imageCompress';
 
@@ -33,8 +37,9 @@ interface SupplierDashboardProps {
   supplierThreads: ChatThread[];
   activeThreadId: string | null;
   activeThreadMessages: ChatMessage[];
+  ads: AdCampaign[];
   onSelectThread: (thread: ChatThread | null) => void;
-  onSendSupplierReply: (thread: ChatThread, text: string) => Promise<void>;
+  onSendSupplierReply: (thread: ChatThread, text: string, imageDataUrl?: string) => Promise<void>;
   onUpdateBookingStatus: (booking: Booking, status: 'Confirmed' | 'Declined' | 'Completed') => Promise<void>;
   onToggleBlockedDate: (supplier: Supplier, isoDate: string) => Promise<void>;
   onSaveListingDetails: (supplier: Supplier, bio: string, packages: SupplierPackage[]) => Promise<void>;
@@ -44,6 +49,15 @@ interface SupplierDashboardProps {
     mediaType: 'image' | 'video';
     dataUrl: string;
     canPersist: boolean;
+  }) => Promise<void>;
+  onCreateAd: (payload: {
+    supplierId: string;
+    supplierName: string;
+    headline: string;
+    budget: number;
+    paymentMethod: PaymentMethod;
+    depositReference?: string;
+    creatives: string[];
   }) => Promise<void>;
   onExit: () => void;
 }
@@ -95,19 +109,33 @@ export function SupplierDashboard({
   supplierThreads,
   activeThreadId,
   activeThreadMessages,
+  ads,
   onSelectThread,
   onSendSupplierReply,
   onUpdateBookingStatus,
   onToggleBlockedDate,
   onSaveListingDetails,
   onUploadMedia,
+  onCreateAd,
   onExit,
 }: SupplierDashboardProps) {
-  const [tab, setTab] = useState<'requests' | 'messages' | 'calendar' | 'packages'>('requests');
+  const [tab, setTab] = useState<'requests' | 'messages' | 'calendar' | 'packages' | 'ads'>('requests');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
+  const [replyImage, setReplyImage] = useState('');
+  const [replyAttachError, setReplyAttachError] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+  const [chatLightboxSrc, setChatLightboxSrc] = useState<string | null>(null);
+
+  // Ad campaign state
+  const [adHeadline, setAdHeadline] = useState('');
+  const [adBudget, setAdBudget] = useState<number>(1000);
+  const [adPaymentMethod, setAdPaymentMethod] = useState<PaymentMethod>('GCash');
+  const [adRefNo, setAdRefNo] = useState('');
+  const [adCreatives, setAdCreatives] = useState<string[]>([]);
+  const [adSubmitting, setAdSubmitting] = useState(false);
+  const [adError, setAdError] = useState('');
 
   // Calendar state
   const now = useMemo(() => new Date(), []);
@@ -190,15 +218,33 @@ export function SupplierDashboard({
     }
   };
 
+  const handleReplyImagePick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReplyAttachError('');
+    try {
+      const compressed = await compressImageFile(file, 800, 150000);
+      setReplyImage(compressed);
+      triggerHaptic(6);
+    } catch {
+      setReplyAttachError('Could not attach that photo. Try a smaller JPG or PNG.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleReplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = replyDraft.trim();
-    if (!trimmed || !activeThread || sendingReply) return;
+    if ((!trimmed && !replyImage) || !activeThread || sendingReply) return;
     triggerHaptic(6);
+    const nextImg = replyImage || undefined;
     setSendingReply(true);
     setReplyDraft('');
+    setReplyImage('');
+    setReplyAttachError('');
     try {
-      await onSendSupplierReply(activeThread, trimmed);
+      await onSendSupplierReply(activeThread, trimmed, nextImg);
     } finally {
       setSendingReply(false);
     }
@@ -278,6 +324,19 @@ export function SupplierDashboard({
         >
           Packages & Media
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'ads'}
+          onClick={() => setTab('ads')}
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+            tab === 'ads'
+              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
+          }`}
+        >
+          Sponsored Ads
+        </button>
       </div>
 
       {/* Tab 1: Incoming Booking Requests */}
@@ -335,6 +394,23 @@ export function SupplierDashboard({
                         <p className="text-[var(--eh-mute)] tabular-nums">
                           5% Deposit paid: {formatPhp(booking.depositAmount)} ({booking.paymentMethod})
                         </p>
+                        {booking.depositReference && (
+                          <p className="text-xs font-mono font-semibold text-[var(--eh-ink)]">
+                            Payment Ref: {booking.depositReference}
+                          </p>
+                        )}
+                        {booking.depositProofImage && (
+                          <div className="pt-1">
+                            <p className="text-[11px] text-[var(--eh-mute)] mb-1">
+                              Attached deposit receipt:
+                            </p>
+                            <img
+                              src={booking.depositProofImage}
+                              alt={`Deposit receipt from ${booking.clientName}`}
+                              className="w-full max-h-36 object-contain rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]"
+                            />
+                          </div>
+                        )}
                         {booking.note && (
                           <p className="rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-xs text-[var(--eh-mute)]">
                             “{booking.note}”
@@ -398,27 +474,37 @@ export function SupplierDashboard({
                   <p className="text-sm text-[var(--eh-mute)]">No client conversations yet.</p>
                 </div>
               ) : (
-                supplierThreads.map((thread) => (
-                  <button
-                    key={thread.id}
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic(6);
-                      onSelectThread(thread);
-                    }}
-                    className="w-full min-h-[64px] text-left rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] hover:border-[var(--eh-mute)] p-4 transition-all cursor-pointer"
-                  >
-                    <p className="text-sm font-bold text-[var(--eh-ink)]">{thread.clientName}</p>
-                    <p className="text-xs text-[var(--eh-mute)] mt-1 line-clamp-1">
-                      {thread.lastMessage}
-                    </p>
-                  </button>
-                ))
+                supplierThreads.map((thread) => {
+                  const timeLabel = formatShortTime(thread.updatedAt || thread.createdAt);
+                  return (
+                    <button
+                      key={thread.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic(6);
+                        onSelectThread(thread);
+                      }}
+                      className="w-full min-h-[64px] text-left rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] hover:border-[var(--eh-mute)] p-4 transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-[var(--eh-ink)] truncate">{thread.clientName}</p>
+                        {timeLabel && (
+                          <span className="text-[11px] text-[var(--eh-mute)] tabular-nums shrink-0">
+                            {timeLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--eh-mute)] mt-1 line-clamp-1">
+                        {thread.lastMessage}
+                      </p>
+                    </button>
+                  );
+                })
               )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 flex flex-col h-[calc(100dvh-14.5rem)] min-h-[360px]">
-              <div className="pb-3 border-b border-[var(--eh-line)] flex items-center gap-2.5">
+            <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)] p-4 flex flex-col h-[calc(100dvh-13rem)] min-h-[360px]">
+              <div className="pb-3 border-b border-[var(--eh-line)] flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -435,48 +521,135 @@ export function SupplierDashboard({
                 </p>
               </div>
 
-              <div className="flex-1 overflow-y-auto py-3 space-y-2">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 space-y-2">
                 {activeThreadMessages.length === 0 ? (
                   <p className="text-xs text-[var(--eh-mute)]">No messages loaded yet.</p>
                 ) : (
                   activeThreadMessages.map((msg) => {
                     const isSupplier = msg.senderRole === 'supplier';
+                    const timeStr = formatBubbleTime(msg.createdAt);
                     return (
                       <div
                         key={msg.id}
-                        className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                        className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed space-y-1.5 ${
                           isSupplier
                             ? 'ml-auto bg-[var(--eh-brand)] text-white'
                             : 'mr-auto bg-[var(--eh-bg)] border border-[var(--eh-line)] text-[var(--eh-ink)]'
                         }`}
                       >
-                        {msg.text}
+                        {msg.imageDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setChatLightboxSrc(msg.imageDataUrl || null)}
+                            aria-label="View attached photo full screen"
+                            className="block w-full overflow-hidden rounded-xl border border-black/10 cursor-pointer"
+                          >
+                            <img
+                              src={msg.imageDataUrl}
+                              alt={msg.text ? msg.text : 'Chat photo attachment'}
+                              className="w-full max-h-52 object-cover"
+                            />
+                          </button>
+                        )}
+                        {msg.text && <p>{msg.text}</p>}
+                        {timeStr && (
+                          <p
+                            className={`text-[10px] tabular-nums ${
+                              isSupplier ? 'text-white/75 text-right' : 'text-[var(--eh-mute)]'
+                            }`}
+                          >
+                            {timeStr}
+                          </p>
+                        )}
                       </div>
                     );
                   })
                 )}
               </div>
 
-              <form
-                onSubmit={handleReplySubmit}
-                className="pt-3 border-t border-[var(--eh-line)] flex items-center gap-2"
-              >
-                <input
-                  value={replyDraft}
-                  onChange={(e) => setReplyDraft(e.target.value)}
-                  placeholder="Reply to client..."
-                  aria-label="Reply to client"
-                  className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm text-[var(--eh-ink)]"
-                />
-                <button
-                  type="submit"
-                  disabled={!replyDraft.trim() || sendingReply}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 disabled:opacity-40 cursor-pointer"
+              <div className="shrink-0 pt-2.5 border-t border-[var(--eh-line)] space-y-2">
+                {replyAttachError && (
+                  <p role="alert" className="text-xs text-[var(--eh-brand)]">
+                    {replyAttachError}
+                  </p>
+                )}
+
+                {replyImage && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] p-2">
+                    <img
+                      src={replyImage}
+                      alt="Reply photo preview"
+                      className="w-11 h-11 rounded-lg object-cover border border-[var(--eh-line)] shrink-0"
+                    />
+                    <span className="text-xs text-[var(--eh-mute)] flex-1 truncate">
+                      Photo attached
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReplyImage('')}
+                      aria-label="Remove attached photo"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <form onSubmit={handleReplySubmit} className="flex items-center gap-2">
+                  <label
+                    aria-label="Attach photo"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] cursor-pointer shrink-0"
+                  >
+                    <ImagePlus className="w-4 h-4 text-[var(--eh-brand)]" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleReplyImagePick}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    value={replyDraft}
+                    onChange={(e) => setReplyDraft(e.target.value)}
+                    placeholder={replyImage ? 'Add a caption (optional)' : 'Reply to client...'}
+                    aria-label="Reply to client"
+                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3 py-2 text-sm text-[var(--eh-ink)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={(!replyDraft.trim() && !replyImage) || sendingReply}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </div>
+
+              {chatLightboxSrc && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Photo preview"
+                  onClick={() => setChatLightboxSrc(null)}
+                  className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
                 >
-                  <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>Send</span>
-                </button>
-              </form>
+                  <button
+                    type="button"
+                    onClick={() => setChatLightboxSrc(null)}
+                    aria-label="Close photo preview"
+                    className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 min-h-[44px] min-w-[44px] rounded-full bg-white/15 text-white inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                  <img
+                    src={chatLightboxSrc}
+                    alt="Full screen chat attachment"
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-w-full max-h-[85dvh] rounded-2xl object-contain"
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -755,6 +928,200 @@ export function SupplierDashboard({
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 5: Sponsored Ads */}
+      {tab === 'ads' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-5 space-y-4 shadow-md shadow-black/10">
+            <div>
+              <h2 className="text-base font-bold text-[var(--eh-ink)]">Run a Sponsored Ad Campaign</h2>
+              <p className="text-xs text-[var(--eh-mute)] mt-0.5 leading-relaxed">
+                Promote your Zamboanga Peninsula event business in the Explore carousel. Budget range: ₱100 – ₱20,000. Upload 1 to 5 JPEG creatives.
+              </p>
+            </div>
+
+            <form onSubmit={handleAdSubmit} className="space-y-4">
+              {adError && (
+                <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-3 text-xs text-red-600 dark:text-red-400">
+                  {adError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--eh-ink)] mb-1">
+                  Ad Headline & Marketing Copy (max 140 chars)
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={140}
+                  value={adHeadline}
+                  onChange={(e) => setAdHeadline(e.target.value)}
+                  placeholder="e.g., Zamboanga Premiere Wedding Cinematography & Drone Coverage"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--eh-ink)] mb-1">
+                    Ad Budget (₱100 – ₱20,000)
+                  </label>
+                  <input
+                    type="number"
+                    min={100}
+                    max={20000}
+                    required
+                    value={adBudget}
+                    onChange={(e) => setAdBudget(Number(e.target.value) || 100)}
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 py-2.5 text-sm font-semibold tabular-nums text-[var(--eh-ink)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--eh-ink)] mb-1">
+                    Payment Method
+                  </label>
+                  <select
+                    value={adPaymentMethod}
+                    onChange={(e) => setAdPaymentMethod(e.target.value as PaymentMethod)}
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--eh-ink)]"
+                  >
+                    <option value="GCash">GCash</option>
+                    <option value="Maya">Maya</option>
+                    <option value="Credit or debit card">Credit or debit card</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--eh-ink)] mb-1">
+                  Payment Reference Number (GCash / Maya ref)
+                </label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={adRefNo}
+                  onChange={(e) => setAdRefNo(e.target.value)}
+                  placeholder="e.g. GCASH981273645"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--eh-ink)] mb-1">
+                  Ad Creatives (1 to 5 JPEG pictures)
+                </label>
+                <label className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--eh-line)] bg-[var(--eh-bg)] text-sm font-semibold text-[var(--eh-ink)] px-4 py-3 cursor-pointer hover:opacity-85 transition-opacity">
+                  <ImagePlus className="w-5 h-5" strokeWidth={1.5} />
+                  <span>Upload JPEG Creatives ({adCreatives.length}/5)</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    multiple
+                    onChange={async (e) => {
+                      const files = e.target.files;
+                      if (!files) return;
+                      const next = [...adCreatives];
+                      for (let i = 0; i < files.length; i++) {
+                        if (next.length >= 5) break;
+                        try {
+                          const comp = await compressImageFile(files[i], 900, 180000);
+                          next.push(comp);
+                        } catch {
+                          setAdError('Failed to compress creative image.');
+                        }
+                      }
+                      setAdCreatives(next);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+
+                {adCreatives.length > 0 && (
+                  <div className="flex items-center gap-2 overflow-x-auto mt-3 pb-1 no-scrollbar">
+                    {adCreatives.map((img, idx) => (
+                      <div key={idx} className="w-20 h-20 rounded-xl overflow-hidden border border-[var(--eh-line)] relative shrink-0">
+                        <img src={img} alt="Creative" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setAdCreatives(adCreatives.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center text-xs"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={adSubmitting}
+                className="w-full min-h-[48px] rounded-xl bg-[var(--eh-ink)] text-[var(--eh-bg)] font-semibold text-sm cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                {adSubmitting ? 'Submitting Ad Campaign...' : `Submit Ad (${formatPhp(adBudget)})`}
+              </button>
+            </form>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-[var(--eh-ink)]">Your Ad Campaigns</h3>
+            {ads.filter((a) => a.supplierId === supplier.id).length === 0 ? (
+              <p className="text-xs text-[var(--eh-mute)]">No ad campaigns submitted yet.</p>
+            ) : (
+              ads
+                .filter((a) => a.supplierId === supplier.id)
+                .map((ad) => (
+                  <div
+                    key={ad.id}
+                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 shadow-md shadow-black/10"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-[var(--eh-ink)] leading-snug">{ad.headline}</p>
+                        <p className="text-xs text-[var(--eh-mute)] mt-0.5 tabular-nums">
+                          Budget: {formatPhp(ad.budget)} · Paid via {ad.paymentMethod}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          ad.status === 'Approved' || ad.status === 'Active'
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            : ad.status === 'Rejected'
+                            ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        {ad.status}
+                      </span>
+                    </div>
+
+                    {ad.adminNote && (
+                      <p className="text-xs text-[var(--eh-mute)] bg-[var(--eh-bg)]/60 rounded-xl p-2.5 border border-[var(--eh-line)]">
+                        Admin note: {ad.adminNote}
+                      </p>
+                    )}
+
+                    {ad.creatives.length > 0 && (
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                        {ad.creatives.map((c, i) => (
+                          <img
+                            key={i}
+                            src={c}
+                            alt="Ad creative"
+                            className="w-16 h-16 rounded-xl object-cover border border-[var(--eh-line)] shrink-0"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+            )}
           </div>
         </div>
       )}

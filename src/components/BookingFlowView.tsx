@@ -1,15 +1,21 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo, useState, type ChangeEvent } from 'react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ShieldAlert, Upload, X } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
-import type { Booking, EventTime, PaymentMethod, Supplier } from '../types';
+import type { Booking, EventTime, IdStatus, PaymentMethod, Supplier } from '../types';
 import { triggerHaptic } from '../utils/haptics';
+import { compressImageFile } from '../utils/imageCompress';
 
 interface BookingFlowViewProps {
   supplier: Supplier;
   initialPackageIndex?: number;
+  initialEventDate?: string;
   existingBookings?: Booking[];
   hidePricing?: boolean;
+  isIdVerified?: boolean;
+  idStatus?: IdStatus;
   onCancel: () => void;
+  onOpenIdVerification?: () => void;
+  onOpenChat?: () => void;
   onSubmitBooking: (payload: {
     packageIndex: number;
     eventDate: string;
@@ -18,6 +24,8 @@ interface BookingFlowViewProps {
     guests: number;
     note: string;
     paymentMethod: PaymentMethod;
+    depositReference?: string;
+    depositProofImage?: string;
   }) => Promise<void>;
 }
 
@@ -41,9 +49,14 @@ function formatEventDateLabel(year: number, monthIndex: number, day: number): st
 export function BookingFlowView({
   supplier,
   initialPackageIndex,
+  initialEventDate,
   existingBookings = [],
   hidePricing = false,
+  isIdVerified = true,
+  idStatus = 'verified',
   onCancel,
+  onOpenIdVerification,
+  onOpenChat,
   onSubmitBooking,
 }: BookingFlowViewProps) {
   const hasValidInitialPkg =
@@ -56,21 +69,72 @@ export function BookingFlowView({
   const minMonth = now.getMonth();
   const maxMonthsAhead = 18;
 
+  const dateBookingCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of existingBookings) {
+      if (b.supplierId === supplier.id && (b.status === 'Pending' || b.status === 'Confirmed')) {
+        map.set(b.eventDate, (map.get(b.eventDate) || 0) + 1);
+      }
+    }
+    return map;
+  }, [existingBookings, supplier.id]);
+
+  const maxAllowedPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+  const blockedSet = useMemo(() => new Set(supplier.blockedDates || []), [supplier.blockedDates]);
+
+  const initialDateEval = useMemo(() => {
+    if (!initialEventDate) return null;
+    const parts = initialEventDate.split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+    const [year, monthOneBased, day] = parts;
+    const month = monthOneBased - 1;
+    const target = new Date(year, month, day);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (target < todayStart) return null;
+    const rawOffset = (year - minYear) * 12 + (month - minMonth);
+    const monthOffset = Math.max(0, Math.min(maxMonthsAhead, rawOffset));
+    const iso = toIsoDate(year, month, day);
+    const label = formatEventDateLabel(year, month, day);
+    const legacyCount = year === 2026 && month === 11 && supplier.bookedDays.includes(day) ? 1 : 0;
+    const activeCount = dateBookingCounts.get(label) || 0;
+    const totalCount = activeCount + (activeCount === 0 ? legacyCount : 0);
+    const available = !blockedSet.has(iso) && totalCount < maxAllowedPerDay;
+    return { year, month, day, monthOffset, label, available };
+  }, [
+    initialEventDate,
+    now,
+    minYear,
+    minMonth,
+    supplier.bookedDays,
+    dateBookingCounts,
+    blockedSet,
+    maxAllowedPerDay,
+  ]);
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(hasValidInitialPkg ? 2 : 1);
   const [pkgIndex, setPkgIndex] = useState<number | null>(
     hasValidInitialPkg ? initialPackageIndex : null
   );
-  const [monthOffset, setMonthOffset] = useState<number>(() => (now.getDate() >= 25 ? 1 : 0));
+  const [monthOffset, setMonthOffset] = useState<number>(() =>
+    initialDateEval ? initialDateEval.monthOffset : now.getDate() >= 25 ? 1 : 0
+  );
   const [pickedDate, setPickedDate] = useState<{
     year: number;
     month: number;
     day: number;
-  } | null>(null);
+  } | null>(() =>
+    initialDateEval && initialDateEval.available
+      ? { year: initialDateEval.year, month: initialDateEval.month, day: initialDateEval.day }
+      : null
+  );
   const [eventTime, setEventTime] = useState<EventTime | null>(null);
   const [venue, setVenue] = useState('');
   const [guests, setGuests] = useState('');
   const [note, setNote] = useState('');
   const [payMethod, setPayMethod] = useState<PaymentMethod | null>(null);
+  const [depositReference, setDepositReference] = useState('');
+  const [depositProofImage, setDepositProofImage] = useState('');
+  const [depositProofError, setDepositProofError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const viewDate = useMemo(
@@ -86,19 +150,6 @@ export function BookingFlowView({
     year: 'numeric',
   });
 
-  const dateBookingCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const b of existingBookings) {
-      if (b.supplierId === supplier.id && (b.status === 'Pending' || b.status === 'Confirmed')) {
-        map.set(b.eventDate, (map.get(b.eventDate) || 0) + 1);
-      }
-    }
-    return map;
-  }, [existingBookings, supplier.id]);
-
-  const maxAllowedPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
-
-  const blockedSet = useMemo(() => new Set(supplier.blockedDates || []), [supplier.blockedDates]);
   const pickedDateLabel = pickedDate
     ? formatEventDateLabel(pickedDate.year, pickedDate.month, pickedDate.day)
     : '';
@@ -135,6 +186,73 @@ export function BookingFlowView({
       </div>
     );
   }
+
+  if (!isIdVerified) {
+    return (
+      <div className="max-w-md mx-auto py-10 space-y-4">
+        <div className="rounded-2xl border border-[var(--eh-sun)]/35 bg-[var(--eh-card)]/80 backdrop-blur-[16px] p-6 space-y-4 text-center shadow-lg shadow-black/10">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--eh-sun)]/15 text-[var(--eh-sun)] flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-bold text-[var(--eh-ink)]">
+              ID verification required to book
+            </h1>
+            <p className="text-sm text-[var(--eh-mute)] leading-relaxed">
+              Your ID status is currently <strong className="capitalize text-[var(--eh-ink)]">{idStatus}</strong>. You can keep browsing and messaging suppliers, and sending a booking deposit unlocks as soon as an admin approves your ID.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5 pt-1">
+            {onOpenIdVerification && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(8);
+                  onOpenIdVerification();
+                }}
+                className="min-h-[46px] w-full rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2 cursor-pointer"
+              >
+                {idStatus === 'rejected' ? 'Re-upload ID & check status' : 'Open ID Verification'}
+              </button>
+            )}
+            {onOpenChat && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(6);
+                  onOpenChat();
+                }}
+                className="min-h-[44px] w-full rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2 cursor-pointer"
+              >
+                Message {supplier.name} instead
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-[44px] w-full rounded-xl text-sm font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+            >
+              Back to supplier profile
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const handleProofUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setDepositProofError('');
+    try {
+      const compressed = await compressImageFile(file, 800, 140000);
+      setDepositProofImage(compressed);
+    } catch {
+      setDepositProofError('Could not process screenshot. Please choose a JPG or PNG image.');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   return (
     <div className="space-y-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
@@ -255,6 +373,12 @@ export function BookingFlowView({
               </button>
             </div>
           </div>
+
+          {initialDateEval && !initialDateEval.available && (
+            <div className="rounded-xl border border-[var(--eh-sun)]/35 bg-[var(--eh-sun)]/10 px-3.5 py-2.5 text-xs text-[var(--eh-ink)]">
+              Your target date ({initialDateEval.label}) is unavailable for {supplier.name}. Please choose another open date below.
+            </div>
+          )}
 
           <div className="bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-[var(--eh-glass-border)] rounded-2xl p-4 shadow-md shadow-black/10">
             <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--eh-mute)] mb-2">
@@ -467,8 +591,81 @@ export function BookingFlowView({
             })}
           </div>
 
+          {payMethod && (
+            <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-[var(--eh-ink)]">
+                  Deposit proof / reference (optional)
+                </p>
+                <p className="text-[11px] text-[var(--eh-mute)] mt-0.5 leading-relaxed">
+                  Add your {payMethod} reference number or receipt screenshot so {supplier.name} can verify your 5% deposit faster.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="deposit-ref" className="block text-xs text-[var(--eh-mute)] mb-1">
+                  Reference number
+                </label>
+                <input
+                  id="deposit-ref"
+                  type="text"
+                  maxLength={60}
+                  value={depositReference}
+                  onChange={(e) => setDepositReference(e.target.value.slice(0, 60))}
+                  placeholder={
+                    payMethod === 'GCash'
+                      ? 'e.g. GCash Ref # 9012 4581 22'
+                      : payMethod === 'Maya'
+                      ? 'e.g. Maya Ref # 4412 8820 19'
+                      : 'e.g. Transaction / approval code'
+                  }
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 px-3.5 py-2 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+                />
+              </div>
+
+              <div>
+                <span className="block text-xs text-[var(--eh-mute)] mb-1">
+                  Receipt screenshot
+                </span>
+                {depositProofImage ? (
+                  <div className="relative rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] p-2">
+                    <img
+                      src={depositProofImage}
+                      alt="Deposit receipt preview"
+                      className="w-full max-h-40 object-contain rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDepositProofImage('')}
+                      aria-label="Remove receipt screenshot"
+                      className="absolute top-2 right-2 w-8 h-8 rounded-lg bg-black/65 text-white inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--eh-line)] bg-[var(--eh-bg)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer">
+                    <Upload className="w-4 h-4 text-[var(--eh-brand)]" />
+                    <span>Upload deposit receipt (optional)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProofUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+                {depositProofError && (
+                  <p className="mt-1 text-xs text-[var(--eh-brand)]">{depositProofError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-[var(--eh-mute)]">
-            Prototype checkout only. No real payment is charged.
+            {depositReference || depositProofImage
+              ? 'Your reference and receipt will be shared with the supplier to confirm your slot.'
+              : 'Prototype checkout supported — add a reference/receipt above or send request directly.'}
           </p>
 
           <button
@@ -487,6 +684,8 @@ export function BookingFlowView({
                   guests: Number(guests) || 0,
                   note: note.trim(),
                   paymentMethod: payMethod,
+                  depositReference: depositReference.trim() || undefined,
+                  depositProofImage: depositProofImage || undefined,
                 });
               } finally {
                 setSubmitting(false);

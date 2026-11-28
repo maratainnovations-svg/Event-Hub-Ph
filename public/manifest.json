@@ -1,17 +1,32 @@
 {
+  "id": "/",
   "name": "EventHub PH",
   "short_name": "EventHub PH",
   "description": "Book trusted wedding and event suppliers across the Zamboanga Peninsula.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0D0F13",
   "theme_color": "#0D0F13",
   "icons": [
     {
-      "src": "/assets/aistudio/11d7d6bb-141a-458d-aafa-ffa9125d393c_7cae9cde.png",
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

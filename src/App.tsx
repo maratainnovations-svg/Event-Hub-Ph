@@ -23,13 +23,20 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AuthGate } from './components/AuthGate';
 import { BookingDoneView, BookingFlowView } from './components/BookingFlowView';
 import { DEFAULT_FILTERS, ExploreView, type FilterState } from './components/ExploreView';
+import { IdReuploadSheet } from './components/IdReuploadSheet';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { MobileBottomNav, TopBar } from './components/Navigation';
 import { NotificationsView, type NotificationItem } from './components/NotificationsView';
+import {
+  OfflineIndicator,
+  PWAInstallBanner,
+  PWAInstallGuideSheet,
+} from './components/PWAInstallPrompt';
 import { ReportSupplierSheet } from './components/ReportSupplierSheet';
 import {
   BookingsView,
   ChatView,
+  IdSupportChatView,
   MessagesView,
   SavedView,
 } from './components/SavedBookingsMessages';
@@ -52,12 +59,15 @@ import {
   OperationType,
 } from './firebase';
 import type {
+  AdCampaign,
   ActiveView,
   AppTab,
   Booking,
   ChatMessage,
   ChatThread,
   EventTime,
+  IdVerificationMessage,
+  IdVerificationThread,
   PaymentMethod,
   ReportReason,
   ReportStatus,
@@ -69,14 +79,10 @@ import type {
   SupplierReport,
   UserAccount,
 } from './types';
+import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
+import { toTimestampMillis } from './utils/formatTime';
 
-function toMillis(val: unknown): number {
-  if (!val) return 0;
-  if (typeof val === 'object' && val !== null && 'toMillis' in val && typeof (val as { toMillis: () => number }).toMillis === 'function') {
-    return (val as { toMillis: () => number }).toMillis();
-  }
-  return 0;
-}
+const toMillis = toTimestampMillis;
 
 export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -98,7 +104,21 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [view, setView] = useState<ActiveView>({ kind: 'tab' });
   const [supplierPortalOpen, setSupplierPortalOpen] = useState(false);
+  const [idReuploadOpen, setIdReuploadOpen] = useState(false);
+  const [pwaGuideOpen, setPwaGuideOpen] = useState(false);
   const [toast, setToast] = useState('');
+
+  const pwa = usePWAInstall();
+  const isOnline = useOnlineStatus();
+
+  const handleTriggerInstall = async () => {
+    const outcome = await pwa.install();
+    if (outcome === 'unavailable') {
+      setPwaGuideOpen(true);
+    } else if (outcome === 'accepted') {
+      showToast('EventHub PH installed to your home screen.');
+    }
+  };
 
   // Lifted Explore search & filter state for mobile search-first TopBar
   const [exploreQuery, setExploreQuery] = useState('');
@@ -189,8 +209,33 @@ export default function App() {
     booking?: Booking;
   } | null>(null);
   const [allUsersForAdmin, setAllUsersForAdmin] = useState<UserAccount[]>([]);
+  const [idVerificationThread, setIdVerificationThread] = useState<IdVerificationThread | null>(
+    null
+  );
+  const [idVerificationMessages, setIdVerificationMessages] = useState<IdVerificationMessage[]>([]);
+  const [adminIdThreads, setAdminIdThreads] = useState<IdVerificationThread[]>([]);
+  const [adminActiveIdChatUid, setAdminActiveIdChatUid] = useState<string | null>(null);
+  const [adminIdChatMessages, setAdminIdChatMessages] = useState<IdVerificationMessage[]>([]);
   const [commissionRate, setCommissionRate] = useState<number>(10);
+  const [ads, setAds] = useState<AdCampaign[]>([]);
+  const [previewAds, setPreviewAds] = useState<AdCampaign[]>([
+    {
+      id: 'preview_ad_1',
+      supplierId: '1',
+      supplierName: 'Salamat Lens',
+      ownerUid: 'system',
+      headline: 'Zamboanga Premiere Wedding Cinematography & Drone Coverage',
+      budget: 5000,
+      paymentMethod: 'GCash',
+      depositReference: 'GCASH981273645',
+      creatives: ['https://images.unsplash.com/photo-1519741497674-611481863552?w=800'],
+      status: 'Approved',
+    },
+  ]);
+  const combinedAds = useMemo(() => [...previewAds, ...ads], [previewAds, ads]);
   const [notifLastReadMs, setNotifLastReadMs] = useState<number>(0);
+  const [chatReadTimes, setChatReadTimes] = useState<Record<string, number>>({});
+  const [idChatLastReadMs, setIdChatLastReadMs] = useState<number>(0);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -271,8 +316,20 @@ export default function App() {
       if (user) {
         const stored = Number(localStorage.getItem(`eh_notif_read_${user.uid}`) || '0');
         setNotifLastReadMs(Number.isFinite(stored) ? stored : 0);
+        const storedIdRead = Number(localStorage.getItem(`eh_id_chat_read_${user.uid}`) || '0');
+        setIdChatLastReadMs(Number.isFinite(storedIdRead) ? storedIdRead : 0);
+        try {
+          const rawChats = localStorage.getItem(`eh_chat_reads_${user.uid}`);
+          const parsed = rawChats ? (JSON.parse(rawChats) as Record<string, number>) : {};
+          setChatReadTimes(parsed && typeof parsed === 'object' ? parsed : {});
+        } catch {
+          setChatReadTimes({});
+        }
       } else {
         setNotifLastReadMs(0);
+        setIdChatLastReadMs(0);
+        setChatReadTimes({});
+        setIdReuploadOpen(false);
         setUserAccount(null);
         setBookings([]);
         setSupplierBookings([]);
@@ -285,6 +342,11 @@ export default function App() {
         setReports([]);
         setReportTarget(null);
         setAllUsersForAdmin([]);
+        setIdVerificationThread(null);
+        setIdVerificationMessages([]);
+        setAdminIdThreads([]);
+        setAdminActiveIdChatUid(null);
+        setAdminIdChatMessages([]);
         setView((prev) =>
           prev.kind === 'supplierDashboard' || prev.kind === 'adminDashboard'
             ? prev
@@ -589,7 +651,27 @@ export default function App() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'chats')
     );
 
+    const unsubMyIdChat = onSnapshot(
+      doc(db, 'idVerificationChats', firebaseUser.uid),
+      (snap) => {
+        if (snap.exists()) {
+          setIdVerificationThread({
+            id: snap.id,
+            ...(snap.data() as Omit<IdVerificationThread, 'id'>),
+          });
+        } else {
+          setIdVerificationThread(null);
+        }
+      },
+      (err) => {
+        if (!String(err).includes('not-found')) {
+          handleFirestoreError(err, OperationType.GET, `idVerificationChats/${firebaseUser.uid}`);
+        }
+      }
+    );
+
     let unsubUsers: (() => void) | undefined;
+    let unsubAdminIdChats: (() => void) | undefined;
     if (isAdmin) {
       unsubUsers = onSnapshot(
         collection(db, 'users'),
@@ -598,7 +680,28 @@ export default function App() {
         },
         (err) => handleFirestoreError(err, OperationType.LIST, 'users')
       );
+      unsubAdminIdChats = onSnapshot(
+        collection(db, 'idVerificationChats'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<IdVerificationThread, 'id'>),
+          }));
+          list.sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt));
+          setAdminIdThreads(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'idVerificationChats')
+      );
     }
+
+    const unsubAds = onSnapshot(
+      collection(db, 'ads'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AdCampaign, 'id'>) }));
+        setAds(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'ads')
+    );
 
     return () => {
       unsubBookings();
@@ -611,7 +714,10 @@ export default function App() {
       unsubSuppliers();
       unsubSupplierBookings();
       unsubSupplierChats();
+      unsubMyIdChat();
+      unsubAds();
       if (unsubUsers) unsubUsers();
+      if (unsubAdminIdChats) unsubAdminIdChats();
     };
   }, [firebaseUser, isOnboarded, isAdmin]);
 
@@ -674,6 +780,94 @@ export default function App() {
     );
     return () => unsub();
   }, [firebaseUser, view, supplierActiveThreadId, supplierChatThreads, isAdmin]);
+
+  // Active user ID verification support messages listener
+  useEffect(() => {
+    if (!firebaseUser || view.kind !== 'idSupportChat') {
+      setIdVerificationMessages([]);
+      return;
+    }
+    const msgsQ = query(
+      collection(db, 'idVerificationChats', firebaseUser.uid, 'messages'),
+      where('userUid', '==', firebaseUser.uid)
+    );
+    const unsub = onSnapshot(
+      msgsQ,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<IdVerificationMessage, 'id'>),
+        }));
+        list.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+        setIdVerificationMessages(list);
+      },
+      (err) =>
+        handleFirestoreError(
+          err,
+          OperationType.LIST,
+          `idVerificationChats/${firebaseUser.uid}/messages`
+        )
+    );
+    return () => unsub();
+  }, [firebaseUser, view]);
+
+  // Automatically mark open chat / ID support threads as read while viewing
+  useEffect(() => {
+    if (!firebaseUser) return;
+    if (view.kind === 'chat') {
+      const threadId = view.threadId || `${firebaseUser.uid}_${view.supplierId}`;
+      const now = Date.now();
+      setChatReadTimes((prev) => {
+        const next = { ...prev, [threadId]: now };
+        try {
+          localStorage.setItem(`eh_chat_reads_${firebaseUser.uid}`, JSON.stringify(next));
+        } catch {
+          // ignore quota issues
+        }
+        return next;
+      });
+    } else if (view.kind === 'idSupportChat') {
+      const now = Date.now();
+      setIdChatLastReadMs(now);
+      try {
+        localStorage.setItem(`eh_id_chat_read_${firebaseUser.uid}`, String(now));
+      } catch {
+        // ignore quota issues
+      }
+    }
+  }, [firebaseUser, view, activeChatMessages.length, idVerificationMessages.length]);
+
+  // Active admin ID verification chat messages listener
+  useEffect(() => {
+    if (
+      !firebaseUser ||
+      !isAdmin ||
+      view.kind !== 'adminDashboard' ||
+      view.previewOnly ||
+      !adminActiveIdChatUid
+    ) {
+      setAdminIdChatMessages([]);
+      return;
+    }
+    const unsub = onSnapshot(
+      collection(db, 'idVerificationChats', adminActiveIdChatUid, 'messages'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<IdVerificationMessage, 'id'>),
+        }));
+        list.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+        setAdminIdChatMessages(list);
+      },
+      (err) =>
+        handleFirestoreError(
+          err,
+          OperationType.LIST,
+          `idVerificationChats/${adminActiveIdChatUid}/messages`
+        )
+    );
+    return () => unsub();
+  }, [firebaseUser, isAdmin, view, adminActiveIdChatUid]);
 
   const favoritesSet = useMemo(
     () => new Set(userAccount?.favorites || []),
@@ -790,7 +984,7 @@ export default function App() {
         userAccount.idStatus === 'verified'
           ? `Your ${userAccount.idType} has been verified.`
           : userAccount.idStatus === 'rejected'
-          ? `Your ${userAccount.idType} could not be verified. Please contact support.`
+          ? `Your ${userAccount.idType} could not be verified. Tap to message an admin.`
           : `Your ${userAccount.idType} was submitted and is awaiting verification.`;
       list.push({
         id: `id_${userAccount.uid}_${userAccount.idStatus}`,
@@ -799,13 +993,45 @@ export default function App() {
         body: idBody,
         timeMs,
         unread: timeMs > notifLastReadMs,
-        target: { type: 'none' },
+        target:
+          userAccount.idStatus === 'verified' && !idVerificationThread
+            ? { type: 'none' }
+            : { type: 'idSupportChat' },
+      });
+    }
+
+    if (idVerificationThread) {
+      const timeMs =
+        toMillis(idVerificationThread.updatedAt) || toMillis(idVerificationThread.createdAt);
+      const effectiveIdRead = Math.max(notifLastReadMs, idChatLastReadMs);
+      list.push({
+        id: `id_msg_${idVerificationThread.userUid}_${timeMs}`,
+        kind: 'message',
+        title:
+          idVerificationThread.lastSenderRole === 'admin'
+            ? 'Admin · ID Verification'
+            : 'ID Verification Support',
+        body: idVerificationThread.lastMessage,
+        timeMs,
+        unread:
+          idVerificationThread.lastSenderRole === 'admin' && timeMs > effectiveIdRead,
+        target: { type: 'idSupportChat' },
       });
     }
 
     list.sort((a, b) => b.timeMs - a.timeMs);
     return list;
-  }, [firebaseUser, userAccount, bookings, chatThreads, reports, myApplication, notifLastReadMs]);
+  }, [
+    firebaseUser,
+    userAccount,
+    bookings,
+    chatThreads,
+    reports,
+    myApplication,
+    idVerificationThread,
+    notifLastReadMs,
+    idChatLastReadMs,
+  ]);
 
   const suppliers = useMemo(() => {
     const firestoreById = new Map<string, Supplier>();
@@ -872,6 +1098,44 @@ export default function App() {
     [notifications]
   );
 
+  const unreadChatThreadIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of chatThreads) {
+      const threadMs = toMillis(t.updatedAt) || toMillis(t.createdAt);
+      const lastRead = chatReadTimes[t.id] || 0;
+      if (threadMs <= lastRead) continue;
+      if (t.lastSenderRole === 'supplier' || (!t.lastSenderRole && threadMs > notifLastReadMs)) {
+        set.add(t.id);
+      }
+    }
+    return set;
+  }, [chatThreads, chatReadTimes, notifLastReadMs]);
+
+  const markChatThreadRead = (threadId: string) => {
+    if (!firebaseUser) return;
+    const now = Date.now();
+    setChatReadTimes((prev) => {
+      const next = { ...prev, [threadId]: now };
+      try {
+        localStorage.setItem(`eh_chat_reads_${firebaseUser.uid}`, JSON.stringify(next));
+      } catch {
+        // ignore quota issues
+      }
+      return next;
+    });
+  };
+
+  const markIdSupportRead = () => {
+    if (!firebaseUser) return;
+    const now = Date.now();
+    setIdChatLastReadMs(now);
+    try {
+      localStorage.setItem(`eh_id_chat_read_${firebaseUser.uid}`, String(now));
+    } catch {
+      // ignore quota issues
+    }
+  };
+
   const handleMarkNotificationsRead = () => {
     if (!firebaseUser) return;
     const now = Date.now();
@@ -880,6 +1144,7 @@ export default function App() {
   };
 
   const isApprovedSupplier = myApplication?.status === 'Approved';
+  const isIdVerified = Boolean(userAccount?.idStatus === 'verified' || isAdmin);
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
@@ -992,17 +1257,25 @@ export default function App() {
   }) => {
     if (!firebaseUser) return;
     const path = `users/${firebaseUser.uid}`;
+    const isReupload = Boolean(userAccount?.idSubmitted);
+    const updateData: Record<string, unknown> = {
+      idType: payload.idType,
+      idExpiry: payload.idExpiry,
+      idNoExpiry: payload.idNoExpiry,
+      idFileName: payload.idFileName,
+      idImagePreview: payload.idImagePreview,
+      idSubmitted: true,
+      updatedAt: serverTimestamp(),
+    };
+    if (userAccount?.idStatus === 'rejected') {
+      updateData.idStatus = 'pending';
+    }
     try {
-      await updateDoc(doc(db, 'users', firebaseUser.uid), {
-        idType: payload.idType,
-        idExpiry: payload.idExpiry,
-        idNoExpiry: payload.idNoExpiry,
-        idFileName: payload.idFileName,
-        idImagePreview: payload.idImagePreview,
-        idSubmitted: true,
-        updatedAt: serverTimestamp(),
-      });
-      showToast('ID submitted. Our team will verify it.');
+      await updateDoc(doc(db, 'users', firebaseUser.uid), updateData);
+      if (isReupload && idVerificationThread) {
+        await handleSendUserIdSupportMessage("I've uploaded a new copy of my ID for review.");
+      }
+      showToast(isReupload ? 'New ID photo uploaded for review.' : 'ID submitted. Our team will verify it.');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
@@ -1037,37 +1310,51 @@ export default function App() {
       guests: number;
       note: string;
       paymentMethod: PaymentMethod;
+      depositReference?: string;
+      depositProofImage?: string;
     }
   ) => {
     if (!firebaseUser || !userAccount) return;
+    if (!isIdVerified) {
+      showToast('Please wait for ID verification before sending a booking deposit.');
+      return;
+    }
     const pkg = supplier.packages[payload.packageIndex];
     if (!pkg) return;
     const bookingId = `bk_${firebaseUser.uid.slice(0, 8)}_${Date.now()}`;
     const depositAmount = Math.round(pkg.price * 0.05);
     const path = `bookings/${bookingId}`;
+    const bookingPayload: Record<string, unknown> = {
+      clientUid: firebaseUser.uid,
+      clientName: userAccount.name,
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      supplierOwnerUid: supplier.ownerUid || 'system',
+      packageIndex: payload.packageIndex,
+      packageName: pkg.name,
+      packagePrice: pkg.price,
+      depositAmount,
+      paymentMethod: payload.paymentMethod,
+      eventDate: payload.eventDate,
+      eventTime: payload.eventTime,
+      venue: payload.venue,
+      guests: payload.guests,
+      note: payload.note,
+      status: 'Pending',
+      isPast: false,
+      reviewed: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const cleanRef = payload.depositReference?.trim().slice(0, 60);
+    if (cleanRef) {
+      bookingPayload.depositReference = cleanRef;
+    }
+    if (payload.depositProofImage) {
+      bookingPayload.depositProofImage = payload.depositProofImage.slice(0, 160000);
+    }
     try {
-      await setDoc(doc(db, 'bookings', bookingId), {
-        clientUid: firebaseUser.uid,
-        clientName: userAccount.name,
-        supplierId: supplier.id,
-        supplierName: supplier.name,
-        supplierOwnerUid: supplier.ownerUid || 'system',
-        packageIndex: payload.packageIndex,
-        packageName: pkg.name,
-        packagePrice: pkg.price,
-        depositAmount,
-        paymentMethod: payload.paymentMethod,
-        eventDate: payload.eventDate,
-        eventTime: payload.eventTime,
-        venue: payload.venue,
-        guests: payload.guests,
-        note: payload.note,
-        status: 'Pending',
-        isPast: false,
-        reviewed: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(doc(db, 'bookings', bookingId), bookingPayload);
       setView({ kind: 'bookingDone', supplierId: supplier.id });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, path);
@@ -1090,6 +1377,10 @@ export default function App() {
 
   const handleSubmitReview = async (booking: Booking, rating: number, comment: string) => {
     if (!firebaseUser || !userAccount) return;
+    if (booking.status !== 'Completed') {
+      showToast('Only completed bookings can be reviewed.');
+      return;
+    }
     const reviewId = `rev_${booking.id}`;
     const path = `reviews/${reviewId}`;
     try {
@@ -1116,8 +1407,18 @@ export default function App() {
     }
   };
 
-  const handleSendMessage = async (supplier: Supplier, text: string) => {
+  const handleSendMessage = async (
+    supplier: Supplier,
+    text: string,
+    imageDataUrl?: string
+  ) => {
     if (!firebaseUser || !userAccount) return;
+    const cleanText = text.slice(0, 980);
+    const previewSummary = cleanText
+      ? imageDataUrl
+        ? `📷 ${cleanText}`
+        : cleanText
+      : '📷 Photo';
     const threadId = `${firebaseUser.uid}_${supplier.id}`;
     const threadRef = doc(db, 'chats', threadId);
     const msgId = `msg_${Date.now()}`;
@@ -1131,25 +1432,32 @@ export default function App() {
           supplierId: supplier.id,
           supplierName: supplier.name,
           supplierOwnerUid: supplier.ownerUid || 'system',
-          lastMessage: text.slice(0, 480),
+          lastMessage: previewSummary.slice(0, 480),
+          lastSenderRole: 'client',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       } else {
         batch.update(threadRef, {
-          lastMessage: text.slice(0, 480),
+          lastMessage: previewSummary.slice(0, 480),
+          lastSenderRole: 'client',
           updatedAt: serverTimestamp(),
         });
       }
-      batch.set(doc(db, 'chats', threadId, 'messages', msgId), {
+      const msgPayload: Record<string, unknown> = {
         senderUid: firebaseUser.uid,
         senderRole: 'client',
         clientUid: firebaseUser.uid,
         supplierOwnerUid: supplier.ownerUid || 'system',
-        text: text.slice(0, 980),
+        text: cleanText,
         createdAt: serverTimestamp(),
-      });
+      };
+      if (imageDataUrl) {
+        msgPayload.imageDataUrl = imageDataUrl.slice(0, 180000);
+      }
+      batch.set(doc(db, 'chats', threadId, 'messages', msgId), msgPayload);
       await batch.commit();
+      markChatThreadRead(threadId);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `chats/${threadId}/messages/${msgId}`);
     }
@@ -1269,7 +1577,18 @@ export default function App() {
     }
   };
 
-  const handleSendSupplierReply = async (thread: ChatThread, text: string) => {
+  const handleSendSupplierReply = async (
+    thread: ChatThread,
+    text: string,
+    imageDataUrl?: string
+  ) => {
+    const cleanText = text.slice(0, 980);
+    const previewSummary = cleanText
+      ? imageDataUrl
+        ? `📷 ${cleanText}`
+        : cleanText
+      : '📷 Photo';
+
     if (view.kind === 'supplierDashboard' && view.previewOnly) {
       const msg: ChatMessage = {
         id: `p_msg_${Date.now()}`,
@@ -1277,14 +1596,19 @@ export default function App() {
         senderRole: 'supplier',
         clientUid: thread.clientUid,
         supplierOwnerUid: thread.supplierOwnerUid,
-        text,
+        text: cleanText,
+        ...(imageDataUrl ? { imageDataUrl } : {}),
       };
       setPreviewSupplierMessages((prev) => ({
         ...prev,
         [thread.id]: [...(prev[thread.id] || []), msg],
       }));
       setPreviewSupplierThreads((prev) =>
-        prev.map((t) => (t.id === thread.id ? { ...t, lastMessage: text } : t))
+        prev.map((t) =>
+          t.id === thread.id
+            ? { ...t, lastMessage: previewSummary.slice(0, 480), lastSenderRole: 'supplier' }
+            : t
+        )
       );
       return;
     }
@@ -1294,17 +1618,22 @@ export default function App() {
     try {
       const batch = writeBatch(db);
       batch.update(doc(db, 'chats', thread.id), {
-        lastMessage: text.slice(0, 480),
+        lastMessage: previewSummary.slice(0, 480),
+        lastSenderRole: 'supplier',
         updatedAt: serverTimestamp(),
       });
-      batch.set(doc(db, 'chats', thread.id, 'messages', msgId), {
+      const msgPayload: Record<string, unknown> = {
         senderUid: firebaseUser.uid,
         senderRole: 'supplier',
         clientUid: thread.clientUid,
         supplierOwnerUid: thread.supplierOwnerUid,
-        text: text.slice(0, 980),
+        text: cleanText,
         createdAt: serverTimestamp(),
-      });
+      };
+      if (imageDataUrl) {
+        msgPayload.imageDataUrl = imageDataUrl.slice(0, 180000);
+      }
+      batch.set(doc(db, 'chats', thread.id, 'messages', msgId), msgPayload);
       await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `chats/${thread.id}/messages/${msgId}`);
@@ -1488,6 +1817,199 @@ export default function App() {
     }
   };
 
+  const handleBulkApproveApplications = async (apps: SupplierApplication[]) => {
+    if (apps.length === 0) return;
+    if (view.kind === 'adminDashboard' && view.previewOnly) {
+      const targetIds = new Set(apps.map((a) => a.id));
+      setPreviewApplications((prev) =>
+        prev.map((item) => (targetIds.has(item.id) ? { ...item, status: 'Approved' } : item))
+      );
+      showToast(`Approved ${apps.length} supplier application(s).`);
+      return;
+    }
+    if (!isAdmin) return;
+    try {
+      const batch = writeBatch(db);
+      for (const app of apps.slice(0, 200)) {
+        batch.update(doc(db, 'supplierApplications', app.id), {
+          status: 'Approved',
+          updatedAt: serverTimestamp(),
+        });
+        const newSupId = `sup_${app.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        batch.set(doc(db, 'suppliers', newSupId), {
+          id: newSupId,
+          name: app.businessName.trim().slice(0, 120),
+          categories: app.category.trim().slice(0, 160),
+          city: app.city.trim().slice(0, 120),
+          rating: 5.0,
+          reviewCount: 0,
+          hue: Math.floor(Math.random() * 360),
+          bio: `${app.businessName} — verified ${app.category} supplier serving ${app.city} and nearby Zamboanga Peninsula events.`,
+          ownerUid: app.applicantUid,
+          isActive: true,
+          packages: [
+            {
+              name: 'Standard Package',
+              price: 15000,
+              description: `${app.category} event coverage in ${app.city}. Edit inclusions in Supplier Dashboard.`,
+            },
+          ],
+          bookedDays: [],
+          blockedDates: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      showToast(`Approved ${apps.length} supplier application(s).`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'supplierApplications');
+    }
+  };
+
+  const handleBulkUpdateReports = async (
+    targetReports: SupplierReport[],
+    status: ReportStatus
+  ) => {
+    if (targetReports.length === 0) return;
+    if (view.kind === 'adminDashboard' && view.previewOnly) {
+      const targetIds = new Set(targetReports.map((r) => r.id));
+      setPreviewReports((prev) =>
+        prev.map((item) => (targetIds.has(item.id) ? { ...item, status } : item))
+      );
+      showToast(`Updated ${targetReports.length} report(s) to ${status}.`);
+      return;
+    }
+    if (!isAdmin) return;
+    try {
+      const batch = writeBatch(db);
+      for (const rep of targetReports.slice(0, 400)) {
+        batch.update(doc(db, 'supplierReports', rep.id), {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      showToast(`Updated ${targetReports.length} report(s) to ${status}.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'supplierReports');
+    }
+  };
+
+  const handleBulkVerifyUserIds = async (targetUsers: UserAccount[]) => {
+    if (!isAdmin || targetUsers.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      for (const u of targetUsers.slice(0, 400)) {
+        batch.update(doc(db, 'users', u.uid), {
+          idStatus: 'verified',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      showToast(`Verified ${targetUsers.length} user ID(s).`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'users');
+    }
+  };
+
+  const handleSendAdminIdMessage = async (targetUser: UserAccount, text: string) => {
+    if (!firebaseUser || !isAdmin) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const threadRef = doc(db, 'idVerificationChats', targetUser.uid);
+    const msgId = `idmsg_${Date.now()}`;
+    const safeUserName = (targetUser.name || 'EventHub User').trim().slice(0, 120) || 'EventHub User';
+    const safeUserEmail = (targetUser.email || '').trim().slice(0, 180);
+    const safeAdminName =
+      (userAccount?.name || firebaseUser.displayName || 'EventHub Admin').trim().slice(0, 120) ||
+      'EventHub Admin';
+    try {
+      const existing = await getDoc(threadRef);
+      const batch = writeBatch(db);
+      if (!existing.exists()) {
+        batch.set(threadRef, {
+          userUid: targetUser.uid,
+          userName: safeUserName,
+          userEmail: safeUserEmail,
+          lastMessage: trimmed.slice(0, 480),
+          lastSenderRole: 'admin',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.update(threadRef, {
+          lastMessage: trimmed.slice(0, 480),
+          lastSenderRole: 'admin',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.set(doc(db, 'idVerificationChats', targetUser.uid, 'messages', msgId), {
+        userUid: targetUser.uid,
+        senderUid: firebaseUser.uid,
+        senderName: safeAdminName,
+        senderRole: 'admin',
+        text: trimmed.slice(0, 980),
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.WRITE,
+        `idVerificationChats/${targetUser.uid}/messages/${msgId}`
+      );
+    }
+  };
+
+  const handleSendUserIdSupportMessage = async (text: string) => {
+    if (!firebaseUser || !userAccount) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const threadRef = doc(db, 'idVerificationChats', firebaseUser.uid);
+    const msgId = `idmsg_${Date.now()}`;
+    const safeUserName =
+      (userAccount.name || firebaseUser.displayName || 'EventHub User').trim().slice(0, 120) ||
+      'EventHub User';
+    const safeUserEmail = (userAccount.email || firebaseUser.email || '').trim().slice(0, 180);
+    try {
+      const existing = await getDoc(threadRef);
+      const batch = writeBatch(db);
+      if (!existing.exists()) {
+        batch.set(threadRef, {
+          userUid: firebaseUser.uid,
+          userName: safeUserName,
+          userEmail: safeUserEmail,
+          lastMessage: trimmed.slice(0, 480),
+          lastSenderRole: 'user',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.update(threadRef, {
+          lastMessage: trimmed.slice(0, 480),
+          lastSenderRole: 'user',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batch.set(doc(db, 'idVerificationChats', firebaseUser.uid, 'messages', msgId), {
+        userUid: firebaseUser.uid,
+        senderUid: firebaseUser.uid,
+        senderName: safeUserName,
+        senderRole: 'user',
+        text: trimmed.slice(0, 980),
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.WRITE,
+        `idVerificationChats/${firebaseUser.uid}/messages/${msgId}`
+      );
+    }
+  };
+
   const handleUploadSupplierMedia = async (payload: {
     supplierId: string;
     packageIndex: number;
@@ -1525,6 +2047,81 @@ export default function App() {
       showToast('Package media published.');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `supplierMedia/${mediaId}`);
+    }
+  };
+
+  const handleCreateAd = async (payload: {
+    supplierId: string;
+    supplierName: string;
+    headline: string;
+    budget: number;
+    paymentMethod: PaymentMethod;
+    depositReference?: string;
+    creatives: string[];
+  }) => {
+    const adId = `ad_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const previewOnlyMode = !firebaseUser || (!isAdmin && !isApprovedSupplier);
+    if (previewOnlyMode) {
+      const newAd: AdCampaign = {
+        id: adId,
+        supplierId: payload.supplierId,
+        supplierName: payload.supplierName,
+        ownerUid: firebaseUser?.uid || 'preview_user',
+        headline: payload.headline,
+        budget: payload.budget,
+        paymentMethod: payload.paymentMethod,
+        depositReference: payload.depositReference,
+        creatives: payload.creatives,
+        status: 'Pending',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      setPreviewAds((prev) => [newAd, ...prev]);
+      showToast('Ad campaign submitted for admin review!');
+      return;
+    }
+    try {
+      await setDoc(doc(db, 'ads', adId), {
+        supplierId: payload.supplierId,
+        supplierName: payload.supplierName,
+        ownerUid: firebaseUser.uid,
+        headline: payload.headline,
+        budget: payload.budget,
+        paymentMethod: payload.paymentMethod,
+        depositReference: payload.depositReference || '',
+        creatives: payload.creatives,
+        status: 'Pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast('Ad campaign submitted for admin review!');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `ads/${adId}`);
+    }
+  };
+
+  const handleReviewAd = async (
+    ad: AdCampaign,
+    status: 'Approved' | 'Rejected' | 'Active' | 'Completed',
+    adminNote?: string
+  ) => {
+    const previewOnlyMode = !firebaseUser || !isAdmin;
+    if (previewOnlyMode) {
+      setPreviewAds((prev) =>
+        prev.map((a) => (a.id === ad.id ? { ...a, status, adminNote: adminNote || a.adminNote, updatedAt: new Date() } : a))
+      );
+      showToast(`Ad campaign marked as ${status}`);
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'ads', ad.id), {
+        status,
+        adminNote: adminNote || '',
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`Ad campaign marked as ${status}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `ads/${ad.id}`);
     }
   };
 
@@ -1573,12 +2170,14 @@ export default function App() {
           supplierThreads={workspaceThreads}
           activeThreadId={supplierActiveThreadId}
           activeThreadMessages={workspaceMessages}
+          ads={combinedAds}
           onSelectThread={(thread) => setSupplierActiveThreadId(thread ? thread.id : null)}
           onSendSupplierReply={handleSendSupplierReply}
           onUpdateBookingStatus={handleSupplierUpdateBookingStatus}
           onToggleBlockedDate={handleToggleBlockedDate}
           onSaveListingDetails={handleSaveListingDetails}
           onUploadMedia={handleUploadSupplierMedia}
+          onCreateAd={handleCreateAd}
           onExit={() => {
             setSupplierActiveThreadId(null);
             setView({ kind: 'tab' });
@@ -1611,12 +2210,25 @@ export default function App() {
           applications={displayedApps}
           reports={displayedReports}
           usersPendingId={allUsersForAdmin}
+          idThreads={adminIdThreads}
+          activeIdChatUserUid={adminActiveIdChatUid}
+          activeIdChatMessages={adminIdChatMessages}
           commissionRate={commissionRate}
+          ads={combinedAds}
           onReviewApplication={handleReviewApplication}
+          onBulkApproveApplications={handleBulkApproveApplications}
           onUpdateReportStatus={handleUpdateReportStatus}
+          onBulkUpdateReports={handleBulkUpdateReports}
           onUpdateCommission={handleUpdateCommission}
           onVerifyUserId={handleVerifyUserId}
-          onExit={() => setView({ kind: 'tab' })}
+          onBulkVerifyUserIds={handleBulkVerifyUserIds}
+          onSelectIdChatUser={(u) => setAdminActiveIdChatUid(u ? u.uid : null)}
+          onSendAdminIdMessage={handleSendAdminIdMessage}
+          onReviewAd={handleReviewAd}
+          onExit={() => {
+            setAdminActiveIdChatUid(null);
+            setView({ kind: 'tab' });
+          }}
         />
         {toast && (
           <div
@@ -1709,6 +2321,16 @@ export default function App() {
       : 0) +
     (exploreFilters.verifiedOnly ? 1 : 0);
 
+  const hasUnreadIdSupport = Boolean(
+    idVerificationThread &&
+      idVerificationThread.lastSenderRole === 'admin' &&
+      toMillis(idVerificationThread.updatedAt || idVerificationThread.createdAt) >
+        Math.max(notifLastReadMs, idChatLastReadMs)
+  );
+
+  const unreadMessageCount = unreadChatThreadIds.size + (hasUnreadIdSupport ? 1 : 0);
+  const isChatViewport = view.kind === 'chat' || view.kind === 'idSupportChat';
+
   return (
     <div className="min-h-[100dvh] w-full max-w-[430px] mx-auto bg-[var(--eh-bg)] text-[var(--eh-ink)] flex flex-col md:border-x md:border-[var(--eh-glass-border)] md:shadow-2xl relative">
       <TopBar
@@ -1718,7 +2340,7 @@ export default function App() {
         isAdmin={isAdmin}
         isApprovedSupplier={isApprovedSupplier}
         isDark={isDark}
-        unreadMessageCount={chatThreads.length}
+        unreadMessageCount={unreadMessageCount}
         searchQuery={exploreQuery}
         activeFilterCount={exploreActiveFilterCount}
         onSearchChange={setExploreQuery}
@@ -1730,10 +2352,32 @@ export default function App() {
         onToggleTheme={() => setIsDark((d) => !d)}
         onOpenSupplierDashboard={() => setView({ kind: 'supplierDashboard', previewOnly: false })}
         onOpenAdminDashboard={() => setView({ kind: 'adminDashboard', previewOnly: false })}
+        onOpenIdReupload={() => setIdReuploadOpen(true)}
+        canInstallApp={!pwa.isInstalled}
+        onInstallApp={handleTriggerInstall}
         onSignOut={handleSignOut}
       />
 
-      <main className="flex-1 w-full px-4 py-3.5 pb-24">
+      <OfflineIndicator isOnline={isOnline} />
+
+      <main
+        className={
+          isChatViewport
+            ? 'flex-1 w-full px-4 pt-3 pb-0'
+            : 'flex-1 w-full px-4 py-3.5 pb-24'
+        }
+      >
+        {view.kind === 'tab' && activeTab === 'home' && (
+          <PWAInstallBanner
+            isInstallable={pwa.isInstallable}
+            isInstalled={pwa.isInstalled}
+            isIOS={pwa.isIOS}
+            isAndroid={pwa.isAndroid}
+            dismissed={pwa.bannerDismissed}
+            onInstall={handleTriggerInstall}
+            onDismiss={pwa.dismissBanner}
+          />
+        )}
         {view.kind === 'profile' && activeSupplier ? (
           <SupplierProfileView
             supplier={activeSupplier}
@@ -1742,14 +2386,19 @@ export default function App() {
             reviewCount={getRatingStats(activeSupplier).reviewCount}
             reviews={reviewsBySupplier[activeSupplier.id] || []}
             mediaItems={combinedMediaItems}
+            existingBookings={bookings}
+            preferredDateIso={exploreFilters.eventDate || undefined}
+            isIdVerified={isIdVerified}
+            idStatus={userAccount.idStatus}
             hasOpenReport={openReportedSupplierIds.has(activeSupplier.id)}
             hidePricing={shouldHidePricing(activeSupplier)}
             onBack={() => setView({ kind: 'tab' })}
             onToggleSave={handleToggleFavorite}
-            onStartBooking={(supplierId, initialPackageIndex) =>
-              setView({ kind: 'booking', supplierId, initialPackageIndex })
+            onStartBooking={(supplierId, initialPackageIndex, initialEventDate) =>
+              setView({ kind: 'booking', supplierId, initialPackageIndex, initialEventDate })
             }
             onOpenChat={(supplierId) => setView({ kind: 'chat', supplierId })}
+            onOpenIdVerification={() => setView({ kind: 'idSupportChat' })}
             onReportSupplier={(supplier) =>
               handleOpenReportModal({ supplierId: supplier.id, supplierName: supplier.name })
             }
@@ -1758,9 +2407,14 @@ export default function App() {
           <BookingFlowView
             supplier={activeSupplier}
             initialPackageIndex={view.initialPackageIndex}
+            initialEventDate={view.initialEventDate || exploreFilters.eventDate || undefined}
             existingBookings={bookings}
             hidePricing={shouldHidePricing(activeSupplier)}
+            isIdVerified={isIdVerified}
+            idStatus={userAccount.idStatus}
             onCancel={() => setView({ kind: 'profile', supplierId: activeSupplier.id })}
+            onOpenIdVerification={() => setView({ kind: 'idSupportChat' })}
+            onOpenChat={() => setView({ kind: 'chat', supplierId: activeSupplier.id })}
             onSubmitBooking={(payload) => handleCreateBooking(activeSupplier, payload)}
           />
         ) : view.kind === 'bookingDone' && activeSupplier ? (
@@ -1781,7 +2435,21 @@ export default function App() {
             messages={activeChatMessages}
             currentUserUid={firebaseUser.uid}
             onBack={() => setView({ kind: 'tab' })}
-            onSendMessage={(text) => handleSendMessage(activeSupplier, text)}
+            onSendMessage={(text, imageDataUrl) =>
+              handleSendMessage(activeSupplier, text, imageDataUrl)
+            }
+          />
+        ) : view.kind === 'idSupportChat' ? (
+          <IdSupportChatView
+            idStatus={userAccount.idStatus}
+            idType={userAccount.idType}
+            messages={idVerificationMessages}
+            onBack={() => {
+              setActiveTab('messages');
+              setView({ kind: 'tab' });
+            }}
+            onSendMessage={handleSendUserIdSupportMessage}
+            onOpenReuploadId={() => setIdReuploadOpen(true)}
           />
         ) : activeTab === 'saved' ? (
           <SavedView
@@ -1812,7 +2480,19 @@ export default function App() {
         ) : activeTab === 'messages' ? (
           <MessagesView
             threads={chatThreads}
-            onOpenThread={(supplierId, threadId) => setView({ kind: 'chat', supplierId, threadId })}
+            unreadThreadIds={unreadChatThreadIds}
+            idSupportThread={idVerificationThread}
+            idStatus={userAccount.idStatus}
+            hasUnreadIdSupport={hasUnreadIdSupport}
+            onOpenThread={(supplierId, threadId) => {
+              markChatThreadRead(threadId);
+              setView({ kind: 'chat', supplierId, threadId });
+            }}
+            onOpenIdSupport={() => {
+              markIdSupportRead();
+              handleMarkNotificationsRead();
+              setView({ kind: 'idSupportChat' });
+            }}
           />
         ) : activeTab === 'notifications' ? (
           <NotificationsView
@@ -1824,11 +2504,17 @@ export default function App() {
                 setActiveTab('bookings');
                 setView({ kind: 'tab' });
               } else if (item.target.type === 'chat') {
+                const threadId =
+                  item.target.threadId || `${firebaseUser.uid}_${item.target.supplierId}`;
+                markChatThreadRead(threadId);
                 setView({
                   kind: 'chat',
                   supplierId: item.target.supplierId,
                   threadId: item.target.threadId,
                 });
+              } else if (item.target.type === 'idSupportChat') {
+                markIdSupportRead();
+                setView({ kind: 'idSupportChat' });
               } else if (item.target.type === 'supplierPortal') {
                 setSupplierPortalOpen(true);
               }
@@ -1840,6 +2526,7 @@ export default function App() {
             existingBookings={bookings}
             categories={orderedCategories}
             favorites={favoritesSet}
+            ads={combinedAds}
             isSupplierViewer={isSupplierViewer}
             shouldHidePricing={shouldHidePricing}
             query={exploreQuery}
@@ -1862,7 +2549,7 @@ export default function App() {
         <MobileBottomNav
           activeTab={activeTab}
           isTabActive={true}
-          unreadMessageCount={chatThreads.length}
+          unreadMessageCount={unreadMessageCount}
           unreadNotificationCount={unreadNotificationCount}
           onSelectTab={(tab) => {
             setActiveTab(tab);
@@ -1892,6 +2579,20 @@ export default function App() {
         booking={reportTarget?.booking}
         onClose={() => setReportTarget(null)}
         onSubmit={handleSubmitReport}
+      />
+
+      <IdReuploadSheet
+        open={idReuploadOpen}
+        userAccount={userAccount}
+        onClose={() => setIdReuploadOpen(false)}
+        onSubmitId={handleSubmitId}
+      />
+
+      <PWAInstallGuideSheet
+        open={pwaGuideOpen}
+        isIOS={pwa.isIOS}
+        isAndroid={pwa.isAndroid}
+        onClose={() => setPwaGuideOpen(false)}
       />
 
       {toast && (
