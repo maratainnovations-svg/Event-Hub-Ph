@@ -1,0 +1,526 @@
+import { useMemo, useState } from 'react';
+import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatPhp } from '../data/suppliers';
+import type { Booking, EventTime, PaymentMethod, Supplier } from '../types';
+import { triggerHaptic } from '../utils/haptics';
+
+interface BookingFlowViewProps {
+  supplier: Supplier;
+  initialPackageIndex?: number;
+  existingBookings?: Booking[];
+  onCancel: () => void;
+  onSubmitBooking: (payload: {
+    packageIndex: number;
+    eventDate: string;
+    eventTime: EventTime;
+    venue: string;
+    guests: number;
+    note: string;
+    paymentMethod: PaymentMethod;
+  }) => Promise<void>;
+}
+
+const TIMES: EventTime[] = ['Morning', 'Afternoon', 'Evening'];
+const PAYMENT_METHODS: PaymentMethod[] = ['GCash', 'Maya', 'Credit or debit card'];
+
+function toIsoDate(year: number, monthIndex: number, day: number): string {
+  const mm = String(monthIndex + 1).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
+function formatEventDateLabel(year: number, monthIndex: number, day: number): string {
+  return new Date(year, monthIndex, day).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function BookingFlowView({
+  supplier,
+  initialPackageIndex,
+  existingBookings = [],
+  onCancel,
+  onSubmitBooking,
+}: BookingFlowViewProps) {
+  const hasValidInitialPkg =
+    initialPackageIndex !== undefined &&
+    initialPackageIndex >= 0 &&
+    initialPackageIndex < supplier.packages.length;
+
+  const now = useMemo(() => new Date(), []);
+  const minYear = now.getFullYear();
+  const minMonth = now.getMonth();
+  const maxMonthsAhead = 18;
+
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(hasValidInitialPkg ? 2 : 1);
+  const [pkgIndex, setPkgIndex] = useState<number | null>(
+    hasValidInitialPkg ? initialPackageIndex : null
+  );
+  const [monthOffset, setMonthOffset] = useState<number>(() => (now.getDate() >= 25 ? 1 : 0));
+  const [pickedDate, setPickedDate] = useState<{
+    year: number;
+    month: number;
+    day: number;
+  } | null>(null);
+  const [eventTime, setEventTime] = useState<EventTime | null>(null);
+  const [venue, setVenue] = useState('');
+  const [guests, setGuests] = useState('');
+  const [note, setNote] = useState('');
+  const [payMethod, setPayMethod] = useState<PaymentMethod | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const viewDate = useMemo(
+    () => new Date(minYear, minMonth + monthOffset, 1),
+    [minYear, minMonth, monthOffset]
+  );
+  const viewYear = viewDate.getFullYear();
+  const viewMonth = viewDate.getMonth();
+  const firstWeekday = viewDate.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const monthHeading = viewDate.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const dateBookingCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of existingBookings) {
+      if (b.supplierId === supplier.id && (b.status === 'Pending' || b.status === 'Confirmed')) {
+        map.set(b.eventDate, (map.get(b.eventDate) || 0) + 1);
+      }
+    }
+    return map;
+  }, [existingBookings, supplier.id]);
+
+  const maxAllowedPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+
+  const blockedSet = useMemo(() => new Set(supplier.blockedDates || []), [supplier.blockedDates]);
+  const pickedDateLabel = pickedDate
+    ? formatEventDateLabel(pickedDate.year, pickedDate.month, pickedDate.day)
+    : '';
+
+  const selectedPkg = pkgIndex !== null ? supplier.packages[pkgIndex] : null;
+  const depositAmount = selectedPkg ? Math.round(selectedPkg.price * 0.05) : 0;
+  const balanceAmount = selectedPkg ? selectedPkg.price - depositAmount : 0;
+
+  const handleBack = () => {
+    triggerHaptic(6);
+    if (step > 1) {
+      setStep((s) => (s - 1) as 1 | 2 | 3 | 4);
+    } else {
+      onCancel();
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-5 pb-10 pb-safe">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={handleBack}
+          aria-label="Back"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] active:scale-95 transition-transform cursor-pointer hover:border-white/20"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-[var(--eh-ink)] truncate">
+            {supplier.name}
+          </h1>
+          <p className="text-xs text-[var(--eh-mute)]">
+            Step {step} of 4{selectedPkg && step > 1 ? ` · ${selectedPkg.name}` : ''}
+          </p>
+        </div>
+      </div>
+
+      {/* Step progress bars */}
+      <div className="grid grid-cols-4 gap-2" aria-label={`Booking progress: step ${step} of 4`}>
+        {[1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className={`h-1.5 rounded-full transition-colors ${
+              step >= i ? 'bg-[var(--eh-brand)]' : 'bg-[var(--eh-line)]'
+            }`}
+          />
+        ))}
+      </div>
+
+      {step === 1 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-[var(--eh-ink)]">Choose a package</h2>
+          <div className="space-y-3">
+            {supplier.packages.map((pkg, idx) => {
+              const selected = pkgIndex === idx;
+              return (
+                <button
+                  key={`${pkg.name}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setPkgIndex(idx);
+                  }}
+                  className={`w-full text-left rounded-2xl border-2 p-4 transition-all active:scale-[0.99] cursor-pointer backdrop-blur-[16px] ${
+                    selected
+                      ? 'border-[var(--eh-brand)] bg-[var(--eh-card)]/90 shadow-md shadow-[var(--eh-brand)]/10'
+                      : 'border-white/10 bg-[var(--eh-card)]/75 hover:border-white/20'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-bold text-[var(--eh-ink)]">{pkg.name}</span>
+                    <span className="font-bold tabular-nums text-[var(--eh-ink)]">
+                      {formatPhp(pkg.price)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--eh-mute)] mt-1">{pkg.description}</p>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pt-2">
+            <button
+              type="button"
+              disabled={pkgIndex === null}
+              onClick={() => {
+                triggerHaptic(8);
+                setStep(2);
+              }}
+              className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+            >
+              Continue
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 2 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[var(--eh-ink)]">Pick a date</h2>
+              <p className="text-sm text-[var(--eh-mute)]">
+                Struck-out dates are unavailable
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={monthOffset <= 0}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setMonthOffset((m) => Math.max(0, m - 1));
+                }}
+                aria-label="Previous month"
+                className="w-9 h-9 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-white/20"
+              >
+                <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+              <span className="min-w-[120px] text-center text-xs sm:text-sm font-semibold text-[var(--eh-ink)]">
+                {monthHeading}
+              </span>
+              <button
+                type="button"
+                disabled={monthOffset >= maxMonthsAhead}
+                onClick={() => {
+                  triggerHaptic(6);
+                  setMonthOffset((m) => Math.min(maxMonthsAhead, m + 1));
+                }}
+                aria-label="Next month"
+                className="w-9 h-9 rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer hover:border-white/20"
+              >
+                <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-[var(--eh-card)]/75 backdrop-blur-[16px] border border-white/10 rounded-2xl p-4 shadow-md shadow-black/10">
+            <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--eh-mute)] mb-2">
+              {'SMTWTFS'.split('').map((d, idx) => (
+                <span key={`${d}-${idx}`}>{d}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {Array.from({ length: firstWeekday }, (_, idx) => (
+                <span key={`empty-${idx}`} />
+              ))}
+              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+                const iso = toIsoDate(viewYear, viewMonth, day);
+                const label = formatEventDateLabel(viewYear, viewMonth, day);
+                const isPastDay =
+                  new Date(viewYear, viewMonth, day, 23, 59, 59) <
+                  new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const legacyCount =
+                  viewYear === 2026 && viewMonth === 11 && supplier.bookedDays.includes(day) ? 1 : 0;
+                const activeCount = dateBookingCounts.get(label) || 0;
+                const totalCount = activeCount + (activeCount === 0 ? legacyCount : 0);
+                const taken =
+                  isPastDay || blockedSet.has(iso) || totalCount >= maxAllowedPerDay;
+                const selected =
+                  pickedDate?.year === viewYear &&
+                  pickedDate?.month === viewMonth &&
+                  pickedDate?.day === day;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    disabled={taken}
+                    onClick={() => {
+                      triggerHaptic(6);
+                      setPickedDate({ year: viewYear, month: viewMonth, day });
+                    }}
+                    className={`aspect-square min-h-[40px] rounded-xl border text-sm font-medium tabular-nums transition-all ${
+                      taken
+                        ? 'opacity-35 line-through cursor-not-allowed border-white/5 bg-[var(--eh-bg)]/40 text-[var(--eh-mute)]'
+                        : selected
+                        ? 'bg-[var(--eh-brand)] border-[var(--eh-brand)] text-white active:scale-95 cursor-pointer shadow-md shadow-[var(--eh-brand)]/25'
+                        : 'border-white/10 bg-[var(--eh-bg)]/60 text-[var(--eh-ink)] hover:border-[var(--eh-brand)] active:scale-95 cursor-pointer'
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-base font-bold text-[var(--eh-ink)] mb-2">Time</h3>
+            <div className="flex flex-wrap gap-2">
+              {TIMES.map((time) => {
+                const selected = eventTime === time;
+                return (
+                  <button
+                    key={time}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      setEventTime(time);
+                    }}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-sm font-medium active:scale-95 transition-all cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+                        : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    {time}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!pickedDate || !eventTime}
+            onClick={() => {
+              triggerHaptic(8);
+              setStep(3);
+            }}
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Continue
+          </button>
+        </section>
+      )}
+
+      {step === 3 && selectedPkg && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-[var(--eh-ink)]">Event details</h2>
+
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="booking-venue" className="block text-sm text-[var(--eh-mute)] mb-1">
+                Venue or town
+              </label>
+              <input
+                id="booking-venue"
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                placeholder="e.g. Dipolog Garden Resort"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="booking-guests" className="block text-sm text-[var(--eh-mute)] mb-1">
+                Guests
+              </label>
+              <input
+                id="booking-guests"
+                type="number"
+                min={0}
+                max={5000}
+                value={guests}
+                onChange={(e) => setGuests(e.target.value)}
+                placeholder="100"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="booking-note" className="block text-sm text-[var(--eh-mute)] mb-1">
+                Anything the supplier should know?
+              </label>
+              <textarea
+                id="booking-note"
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)] focus:outline-none focus:border-[var(--eh-brand)]"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
+            <div className="flex items-center justify-between font-bold text-[var(--eh-ink)]">
+              <span>{selectedPkg.name}</span>
+              <span className="tabular-nums">{formatPhp(selectedPkg.price)}</span>
+            </div>
+            <p className="text-[var(--eh-mute)]">
+              {pickedDateLabel} · {eventTime}
+            </p>
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+              <span>Reservation deposit (5%)</span>
+              <strong className="tabular-nums">{formatPhp(depositAmount)}</strong>
+            </div>
+            <div className="flex items-center justify-between text-[var(--eh-mute)]">
+              <span>Balance paid to supplier</span>
+              <span className="tabular-nums">{formatPhp(balanceAmount)}</span>
+            </div>
+            <p className="text-xs text-[var(--eh-mute)] pt-1 leading-relaxed">
+              The deposit secures your date. It’s refunded if {supplier.name} declines. Cancel within 2 days of
+              paying to get a refund; after that it’s not refundable.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(8);
+              setStep(4);
+            }}
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Continue to deposit
+          </button>
+        </section>
+      )}
+
+      {step === 4 && selectedPkg && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-[var(--eh-ink)]">Pay reservation deposit</h2>
+
+          <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 text-sm shadow-md shadow-black/10">
+            <div className="flex items-center justify-between font-bold text-[var(--eh-ink)]">
+              <span>{selectedPkg.name}</span>
+              <span className="tabular-nums">{formatPhp(selectedPkg.price)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Deposit due now (5%)</span>
+              <strong className="tabular-nums text-[var(--eh-ink)]">{formatPhp(depositAmount)}</strong>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {PAYMENT_METHODS.map((method) => {
+              const selected = payMethod === method;
+              return (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setPayMethod(method);
+                  }}
+                  className={`w-full min-h-[48px] text-left rounded-2xl border-2 px-4 py-3 text-sm font-semibold active:scale-[0.99] transition-all cursor-pointer backdrop-blur-[16px] ${
+                    selected
+                      ? 'border-[var(--eh-brand)] bg-[var(--eh-card)]/90 text-[var(--eh-ink)] shadow-md shadow-[var(--eh-brand)]/10'
+                      : 'border-white/10 bg-[var(--eh-card)]/75 text-[var(--eh-ink)] hover:border-white/20'
+                  }`}
+                >
+                  {method}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-[var(--eh-mute)]">
+            Prototype checkout only. No real payment is charged.
+          </p>
+
+          <button
+            type="button"
+            disabled={!payMethod || submitting}
+            onClick={async () => {
+              if (pkgIndex === null || !pickedDate || !eventTime || !payMethod) return;
+              triggerHaptic(12);
+              setSubmitting(true);
+              try {
+                await onSubmitBooking({
+                  packageIndex: pkgIndex,
+                  eventDate: pickedDateLabel,
+                  eventTime,
+                  venue: venue.trim(),
+                  guests: Number(guests) || 0,
+                  note: note.trim(),
+                  paymentMethod: payMethod,
+                });
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+          >
+            {submitting ? 'Sending request...' : `Pay ${formatPhp(depositAmount)} and send request`}
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+interface BookingDoneViewProps {
+  supplierName: string;
+  onBrowse: () => void;
+  onViewBookings: () => void;
+}
+
+export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: BookingDoneViewProps) {
+  return (
+    <div className="max-w-md mx-auto text-center py-12 space-y-5">
+      <div className="flex justify-center">
+        <CheckCircle2 className="w-14 h-14 text-[var(--eh-ok)]" />
+      </div>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Request sent</h1>
+        <p className="text-sm text-[var(--eh-mute)] leading-relaxed">
+          {supplierName} will reply within 24 hours. Your deposit is refunded if they decline. You’ll get a
+          notification when they accept or decline.
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onBrowse();
+          }}
+          className="flex-1 min-h-[46px] rounded-xl border border-white/10 bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-transform cursor-pointer hover:border-white/20"
+        >
+          Keep browsing
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(8);
+            onViewBookings();
+          }}
+          className="flex-1 min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+        >
+          View bookings
+        </button>
+      </div>
+    </div>
+  );
+}

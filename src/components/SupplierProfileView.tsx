@@ -1,0 +1,721 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Expand,
+  Flag,
+  Heart,
+  MessageSquare,
+  Play,
+  Star,
+  X,
+} from 'lucide-react';
+import { formatPhp } from '../data/suppliers';
+import type { Review, Supplier, SupplierMediaItem } from '../types';
+import { triggerHaptic } from '../utils/haptics';
+import { SpringSheet } from './SpringSheet';
+
+interface SupplierProfileViewProps {
+  supplier: Supplier;
+  isSaved: boolean;
+  rating: number;
+  reviewCount: number;
+  reviews: Review[];
+  mediaItems: SupplierMediaItem[];
+  hasOpenReport?: boolean;
+  onBack: () => void;
+  onToggleSave: (supplierId: string) => void;
+  onStartBooking: (supplierId: string, initialPkgIndex?: number) => void;
+  onOpenChat: (supplierId: string) => void;
+  onReportSupplier: (supplier: Supplier) => void;
+}
+
+interface GallerySlide {
+  id: string;
+  mediaType: 'image' | 'video';
+  src: string;
+  caption: string;
+}
+
+export function SupplierProfileView({
+  supplier,
+  isSaved,
+  rating,
+  reviewCount,
+  reviews,
+  mediaItems,
+  hasOpenReport = false,
+  onBack,
+  onToggleSave,
+  onStartBooking,
+  onOpenChat,
+  onReportSupplier,
+}: SupplierProfileViewProps) {
+  const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [packageSheetOpen, setPackageSheetOpen] = useState(false);
+  const [selectedPkgIndex, setSelectedPkgIndex] = useState(0);
+  const galleryRef = useRef<HTMLDivElement>(null);
+
+  const initials = supplier.name
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('');
+
+  const slides: GallerySlide[] = useMemo(() => {
+    const list: GallerySlide[] = [];
+    if (supplier.imageUrl) {
+      list.push({
+        id: `hero-${supplier.id}`,
+        mediaType: 'image',
+        src: supplier.imageUrl,
+        caption: `${supplier.name} · Showcase`,
+      });
+    }
+    const supplierMedia = mediaItems.filter((m) => m.supplierId === supplier.id);
+    for (const m of supplierMedia) {
+      const pkgName = supplier.packages[m.packageIndex]?.name || 'Portfolio';
+      list.push({
+        id: m.id,
+        mediaType: m.mediaType,
+        src: m.dataUrl,
+        caption: m.label || pkgName,
+      });
+    }
+    return list;
+  }, [mediaItems, supplier.id, supplier.imageUrl, supplier.name, supplier.packages]);
+
+  const scrollToSlide = (idx: number) => {
+    const bounded = Math.max(0, Math.min(slides.length - 1, idx));
+    setActiveSlide(bounded);
+    const el = galleryRef.current;
+    if (el) {
+      el.scrollTo({ left: bounded * el.clientWidth, behavior: 'smooth' });
+    }
+  };
+
+  const handleGalleryScroll = () => {
+    const el = galleryRef.current;
+    if (!el || !el.clientWidth) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== activeSlide) {
+      setActiveSlide(Math.max(0, Math.min(slides.length - 1, idx)));
+    }
+  };
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowRight' && slides.length > 1) {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % slides.length));
+      } else if (e.key === 'ArrowLeft' && slides.length > 1) {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + slides.length) % slides.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, slides.length]);
+
+  const openPackagePicker = (preselectIdx = 0) => {
+    triggerHaptic(8);
+    setSelectedPkgIndex(
+      preselectIdx >= 0 && preselectIdx < supplier.packages.length ? preselectIdx : 0
+    );
+    setPackageSheetOpen(true);
+  };
+
+  const selectedPackage = supplier.packages[selectedPkgIndex] ?? supplier.packages[0];
+  const selectedDeposit = selectedPackage ? Math.round(selectedPackage.price * 0.05) : 0;
+
+  return (
+    <div className="space-y-6 pb-24 lg:pb-6">
+      <div className="flex items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onBack();
+          }}
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-[var(--eh-ink)] hover:text-[var(--eh-brand)] active:scale-[0.98] transition-all cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" />
+          <span>Back to suppliers</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={hasOpenReport}
+            onClick={() => {
+              triggerHaptic(6);
+              onReportSupplier(supplier);
+            }}
+            aria-label={hasOpenReport ? `Report open for ${supplier.name}` : `Report ${supplier.name}`}
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all ${
+              hasOpenReport
+                ? 'border-[var(--eh-brand)]/40 bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] cursor-default'
+                : 'border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-mute)] hover:border-[var(--eh-brand)] hover:text-[var(--eh-brand)] active:scale-95 cursor-pointer'
+            }`}
+          >
+            <Flag className="w-4 h-4" strokeWidth={1.5} />
+            <span>{hasOpenReport ? 'Reported' : 'Report'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(8);
+              onToggleSave(supplier.id);
+            }}
+            aria-label={isSaved ? 'Remove from saved' : 'Save supplier'}
+            className="hidden lg:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-[var(--eh-brand)] px-3 active:scale-95 transition-transform cursor-pointer"
+          >
+            <Heart className="w-5 h-5" fill={isSaved ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left column: Swipeable 120Hz media gallery, bio, packages, reviews */}
+        <div className="lg:col-span-8 space-y-6">
+          <div className="rounded-2xl overflow-hidden border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] shadow-lg shadow-black/15">
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-[var(--eh-bg)] group">
+              {slides.length > 0 ? (
+                <>
+                  <div
+                    ref={galleryRef}
+                    onScroll={handleGalleryScroll}
+                    className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
+                  >
+                    {slides.map((slide, idx) => {
+                      const hasFailed = failedSlides[slide.id];
+                      return (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(6);
+                            setLightboxIndex(idx);
+                          }}
+                          aria-label={`View ${slide.caption} fullscreen`}
+                          className="relative w-full h-full shrink-0 snap-center cursor-zoom-in focus:outline-none"
+                        >
+                          {slide.mediaType === 'video' ? (
+                            <>
+                              <video
+                                src={slide.src}
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/25 text-white">
+                                <span className="w-14 h-14 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center">
+                                  <Play className="w-6 h-6 fill-current ml-0.5" />
+                                </span>
+                              </span>
+                            </>
+                          ) : !hasFailed ? (
+                            <img
+                              src={slide.src}
+                              alt={slide.caption}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedSlides((prev) => ({ ...prev, [slide.id]: true }))
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div
+                              className="w-full h-full flex items-end p-6 text-white font-display text-4xl font-bold"
+                              style={{
+                                background: `linear-gradient(135deg, hsl(${supplier.hue}, 55%, 30%), hsl(${
+                                  supplier.hue + 45
+                                }, 65%, 52%))`,
+                              }}
+                            >
+                              {initials}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop carousel arrows */}
+                  {slides.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSlide(activeSlide - 1)}
+                        disabled={activeSlide === 0}
+                        aria-label="Previous photo"
+                        className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 text-white items-center justify-center opacity-0 group-hover:opacity-100 disabled:opacity-0 transition-opacity cursor-pointer"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSlide(activeSlide + 1)}
+                        disabled={activeSlide === slides.length - 1}
+                        aria-label="Next photo"
+                        className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 text-white items-center justify-center opacity-0 group-hover:opacity-100 disabled:opacity-0 transition-opacity cursor-pointer"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    </>
+                  )}
+
+                  {/* Counter + Tap-to-zoom indicator */}
+                  <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#141210]/70 backdrop-blur-sm text-[#FAF7F2] text-xs font-medium tabular-nums px-2.5 py-1">
+                      <Expand className="w-3 h-3" />
+                      <span>
+                        {activeSlide + 1} / {slides.length}
+                      </span>
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div
+                  className="w-full h-full flex items-end p-6 text-white font-display text-4xl font-semibold"
+                  style={{
+                    background: `linear-gradient(135deg, hsl(${supplier.hue}, 38%, 26%), hsl(${
+                      supplier.hue + 35
+                    }, 46%, 44%))`,
+                  }}
+                >
+                  {initials}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="text-2xl sm:text-3xl font-bold text-[var(--eh-ink)]">
+                  {supplier.name}
+                </h1>
+                <span className="lg:hidden text-lg font-bold font-display tabular-nums text-[var(--eh-brand)] shrink-0">
+                  {formatPhp(supplier.packages[0]?.price ?? 0)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--eh-mute)]">
+                <span>{supplier.categories}</span>
+                <span aria-hidden="true">·</span>
+                <span>{supplier.city}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 tabular-nums text-[var(--eh-ink)] font-medium">
+                  <Star className="w-4 h-4 text-[var(--eh-sun)] fill-[var(--eh-sun)]" />
+                  <span>{rating.toFixed(1)}</span>
+                  <span className="text-[var(--eh-mute)] font-normal">({reviewCount})</span>
+                </span>
+              </div>
+              <p className="text-[15px] text-[var(--eh-ink)] leading-relaxed">{supplier.bio}</p>
+
+              {supplier.allowsDoubleBooking && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 backdrop-blur-[16px] px-3.5 py-2.5 flex items-start gap-3 text-xs text-[var(--eh-ink)]">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0 mt-1 animate-pulse" />
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-bold text-amber-300">
+                      Accepts Double Booking ({supplier.maxBookingsPerDay || 2} events / day max)
+                    </p>
+                    <p className="text-[var(--eh-mute)] leading-relaxed">
+                      {supplier.doubleBookingNote ||
+                        'Operates multiple dedicated crews and equipment sets to accommodate simultaneous events across the peninsula.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Packages */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Packages</h2>
+              <p className="text-sm text-[var(--eh-mute)]">
+                Every booking needs a 5% reservation deposit. Tap a package to select and book.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {supplier.packages.map((pkg, idx) => {
+                const pkgMedia = mediaItems.filter(
+                  (m) => m.supplierId === supplier.id && m.packageIndex === idx
+                );
+                const pkgDeposit = Math.round(pkg.price * 0.05);
+                return (
+                  <div
+                    key={`${pkg.name}-${idx}`}
+                    className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 sm:p-5 space-y-3 hover:border-white/20 transition-all shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-bold text-[var(--eh-ink)]">{pkg.name}</h3>
+                        <p className="text-sm text-[var(--eh-mute)] mt-0.5">{pkg.description}</p>
+                        <p className="text-xs text-[var(--eh-mute)] mt-1 tabular-nums">
+                          5% reservation deposit: {formatPhp(pkgDeposit)}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 space-y-1.5">
+                        <span className="block text-base font-bold tabular-nums text-[var(--eh-ink)]">
+                          {formatPhp(pkg.price)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openPackagePicker(idx)}
+                          className="min-h-[34px] rounded-lg border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-3 py-1 active:scale-95 transition-all cursor-pointer"
+                        >
+                          Select
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Portfolio thumbnail strip (shown when supplier has uploaded media) */}
+                    {pkgMedia.length > 0 && (
+                      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                        {pkgMedia.map((m) => {
+                          const slideIdx = slides.findIndex((s) => s.id === m.id);
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                if (slideIdx >= 0) {
+                                  triggerHaptic(6);
+                                  setLightboxIndex(slideIdx);
+                                }
+                              }}
+                              aria-label={`Open ${pkg.name} media`}
+                              className="w-20 h-20 rounded-xl overflow-hidden border border-white/10 shrink-0 relative bg-[var(--eh-bg)] cursor-zoom-in active:scale-95 transition-transform"
+                            >
+                              {m.mediaType === 'video' ? (
+                                <>
+                                  <video
+                                    src={m.dataUrl}
+                                    muted
+                                    playsInline
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
+                                    <Play className="w-5 h-5 fill-current" />
+                                  </span>
+                                </>
+                              ) : (
+                                <img
+                                  src={m.dataUrl}
+                                  alt={`${pkg.name} sample`}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Reviews */}
+          {reviews.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Reviews</h2>
+              <div className="space-y-3">
+                {reviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-1.5 shadow-sm"
+                  >
+                    <div className="flex items-center gap-2 text-sm">
+                      <span
+                        className="text-[var(--eh-sun)] tracking-tight"
+                        aria-label={`${rev.rating} out of 5 stars`}
+                      >
+                        {'★'.repeat(rev.rating)}
+                        {'☆'.repeat(5 - rev.rating)}
+                      </span>
+                      <span className="text-[var(--eh-mute)]">
+                        {rev.clientName} · {rev.eventDate}
+                      </span>
+                    </div>
+                    {rev.comment && <p className="text-sm text-[var(--eh-ink)]">{rev.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Right column (desktop sticky action card) */}
+        <aside className="hidden lg:block lg:col-span-4 sticky top-24">
+          <div className="rounded-2xl border border-white/10 bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-6 space-y-4 shadow-xl shadow-black/20">
+            <div>
+              <p className="text-sm text-[var(--eh-mute)]">Packages starting from</p>
+              <p className="text-2xl font-bold font-display tabular-nums text-[var(--eh-ink)] mt-0.5">
+                {formatPhp(supplier.packages[0]?.price ?? 0)}
+              </p>
+              <p className="text-xs text-[var(--eh-mute)] mt-1">
+                5% reservation deposit secures your event date. Refunded if declined.
+              </p>
+            </div>
+
+            {supplier.allowsDoubleBooking && (
+              <div className="rounded-xl border border-white/10 bg-[var(--eh-bg)]/60 p-3 text-xs space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--eh-accent)]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--eh-accent)]" />
+                  <span>Double Booking Allowed</span>
+                </div>
+                <p className="text-[var(--eh-mute)] leading-relaxed">
+                  Can service up to {supplier.maxBookingsPerDay || 2} events on the same date with multiple crews.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => openPackagePicker(0)}
+                className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md shadow-[var(--eh-brand)]/20"
+              >
+                Select package & book
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenChat(supplier.id)}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[var(--eh-bg)]/80 backdrop-blur-[16px] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 hover:border-white/20 active:scale-[0.98] transition-all cursor-pointer shadow-sm"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Chat supplier</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Shopee-Style Split Sticky Bottom Bar on Mobile */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 pb-safe px-3 py-2 bg-[var(--eh-card)]/80 backdrop-blur-[16px] border-t border-white/10 shadow-lg flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onOpenChat(supplier.id);
+          }}
+          aria-label="Chat supplier"
+          className="min-h-[44px] min-w-[54px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-2.5 active:scale-95 transition-transform cursor-pointer"
+        >
+          <MessageSquare className="w-4 h-4 text-[var(--eh-brand)]" />
+          <span className="text-[10px] font-semibold">Chat</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(8);
+            onToggleSave(supplier.id);
+          }}
+          aria-label={isSaved ? 'Remove from saved' : 'Save supplier'}
+          className="min-h-[44px] min-w-[54px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-2.5 active:scale-95 transition-transform cursor-pointer"
+        >
+          <Heart
+            className={`w-4 h-4 ${isSaved ? 'text-[var(--eh-brand)]' : 'text-[var(--eh-ink)]'}`}
+            fill={isSaved ? 'currentColor' : 'none'}
+          />
+          <span className="text-[10px] font-semibold">{isSaved ? 'Saved' : 'Save'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openPackagePicker(0)}
+          className="flex-1 min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.98] transition-all cursor-pointer"
+        >
+          Select Package & Book
+        </button>
+      </div>
+
+      {/* Shopee-Style Package Variation Drawer (SpringSheet) */}
+      <SpringSheet
+        open={packageSheetOpen}
+        onClose={() => setPackageSheetOpen(false)}
+        title="Select package"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-[var(--eh-mute)] border-b border-[var(--eh-line)] pb-3">
+            <span>{supplier.name}</span>
+            <span className="tabular-nums">5% date-lock deposit</span>
+          </div>
+
+          <div className="space-y-2.5" role="radiogroup" aria-label="Packages">
+            {supplier.packages.map((pkg, idx) => {
+              const active = selectedPkgIndex === idx;
+              const deposit = Math.round(pkg.price * 0.05);
+              return (
+                <button
+                  key={`${pkg.name}-${idx}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setSelectedPkgIndex(idx);
+                  }}
+                  className={`w-full text-left rounded-2xl border-2 p-3.5 transition-all active:scale-[0.99] cursor-pointer ${
+                    active
+                      ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/5'
+                      : 'border-[var(--eh-line)] bg-[var(--eh-bg)] hover:border-[var(--eh-mute)]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span
+                        className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                          active
+                            ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)] text-white'
+                            : 'border-[var(--eh-line)] bg-[var(--eh-card)]'
+                        }`}
+                      >
+                        {active && <Check className="w-3 h-3" strokeWidth={3} />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[var(--eh-ink)]">{pkg.name}</p>
+                        <p className="text-xs text-[var(--eh-mute)] mt-0.5 leading-relaxed">
+                          {pkg.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-bold tabular-nums text-[var(--eh-ink)]">
+                        {formatPhp(pkg.price)}
+                      </p>
+                      <p className="text-[11px] text-[var(--eh-brand)] font-semibold tabular-nums mt-0.5">
+                        {formatPhp(deposit)} deposit
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedPackage && (
+            <div className="pt-2 border-t border-[var(--eh-line)] space-y-3">
+              <div className="flex items-center justify-between text-xs text-[var(--eh-mute)]">
+                <span>Reservation deposit (5%)</span>
+                <span className="font-bold text-sm tabular-nums text-[var(--eh-ink)]">
+                  {formatPhp(selectedDeposit)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(10);
+                  setPackageSheetOpen(false);
+                  onStartBooking(supplier.id, selectedPkgIndex);
+                }}
+                className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Continue to Date · {formatPhp(selectedPackage.price)}
+              </button>
+            </div>
+          )}
+        </div>
+      </SpringSheet>
+
+      {/* Fullscreen OLED Media Lightbox */}
+      {lightboxIndex !== null && slides[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Supplier media viewer"
+          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between pt-safe pb-safe"
+        >
+          <div className="flex items-center justify-between px-4 py-3 text-white">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold truncate">{slides[lightboxIndex].caption}</p>
+              <p className="text-xs text-white/70 tabular-nums">
+                {lightboxIndex + 1} / {slides.length}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="Close media viewer"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-transform cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="relative flex-1 flex items-center justify-center px-4 overflow-hidden">
+            {slides[lightboxIndex].mediaType === 'video' ? (
+              <video
+                src={slides[lightboxIndex].src}
+                controls
+                autoPlay
+                playsInline
+                className="max-w-full max-h-[78vh] rounded-xl"
+              />
+            ) : (
+              <img
+                src={slides[lightboxIndex].src}
+                alt={slides[lightboxIndex].caption}
+                referrerPolicy="no-referrer"
+                className="max-w-full max-h-[78vh] object-contain rounded-xl select-none"
+              />
+            )}
+
+            {slides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setLightboxIndex((lightboxIndex - 1 + slides.length) % slides.length);
+                  }}
+                  aria-label="Previous media"
+                  className="absolute left-3 sm:left-6 w-11 h-11 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center active:scale-95 cursor-pointer"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setLightboxIndex((lightboxIndex + 1) % slides.length);
+                  }}
+                  aria-label="Next media"
+                  className="absolute right-3 sm:right-6 w-11 h-11 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center active:scale-95 cursor-pointer"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="px-4 py-3 flex justify-center gap-1.5 overflow-x-auto no-scrollbar">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                aria-label={`Go to item ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  lightboxIndex === idx ? 'w-6 bg-[var(--eh-brand)]' : 'w-2 bg-white/35'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

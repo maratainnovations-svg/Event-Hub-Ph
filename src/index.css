@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --eh-bg: #F6F7F9;
+  --eh-card: #FFFFFF;
+  --eh-elevated: #F0F2F5;
+  --eh-ink: #14181F;
+  --eh-mute: #646D7A;
+  --eh-icon-muted: #525B68;
+  --eh-line: rgba(20, 24, 31, 0.09);
+  --eh-brand: #D6336C;
+  --eh-brand-hover: #BD265B;
+  --eh-accent: #D6336C;
+  --eh-sun: #F4B942;
+  --eh-ok: #1B7F5C;
+  --eh-cat-bg: #FFFFFF;
+  --eh-cat-border: #E2E6EC;
+  --eh-cat-icon: #525B68;
+  --eh-cat-label: #646D7A;
+  --eh-cat-active-accent: #D6336C;
+  --eh-cat-active-bg: #FDF2F6;
+  --eh-cat-active-border: #E896B5;
+  --eh-glass-bg: rgba(255, 255, 255, 0.72);
+  --eh-glass-card: rgba(255, 255, 255, 0.78);
+  --eh-glass-nav: rgba(246, 247, 249, 0.82);
+  --eh-glass-sheet: rgba(255, 255, 255, 0.90);
+  --eh-glass-border: rgba(255, 255, 255, 0.65);
+  --eh-glass-border-prominent: rgba(255, 255, 255, 0.85);
+}
+
+.dark {
+  --eh-bg: #0D0F13;
+  --eh-card: #171B22;
+  --eh-elevated: #1E232B;
+  --eh-ink: #F4F5F7;
+  --eh-mute: #9BA3B0;
+  --eh-icon-muted: #B6BEC9;
+  --eh-line: rgba(255, 255, 255, 0.09);
+  --eh-brand: #F0558A;
+  --eh-brand-hover: #FF6B9D;
+  --eh-accent: #F0558A;
+  --eh-sun: #F4B942;
+  --eh-ok: #25A176;
+  --eh-cat-bg: #15171C;
+  --eh-cat-border: #292C34;
+  --eh-cat-icon: #AEB4C0;
+  --eh-cat-label: #8F96A5;
+  --eh-cat-active-accent: #E84C91;
+  --eh-cat-active-bg: #211720;
+  --eh-cat-active-border: #8C315E;
+  --eh-glass-bg: rgba(23, 27, 34, 0.70);
+  --eh-glass-card: rgba(23, 27, 34, 0.75);
+  --eh-glass-nav: rgba(13, 15, 19, 0.82);
+  --eh-glass-sheet: rgba(23, 27, 34, 0.88);
+  --eh-glass-border: rgba(255, 255, 255, 0.12);
+  --eh-glass-border-prominent: rgba(255, 255, 255, 0.18);
+}
+
+@layer base {
+  html, body {
+    background-color: var(--eh-bg);
+    color: var(--eh-ink);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Manrope', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Premium iOS Glassmorphism Utilities */
+.glass-card {
+  background-color: var(--eh-glass-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--eh-glass-border);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-nav {
+  background-color: var(--eh-glass-nav);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: var(--eh-glass-border);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass-sheet {
+  background-color: var(--eh-glass-sheet);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--eh-glass-border-prominent);
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.glass-panel {
+  background-color: var(--eh-glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--eh-glass-border);
+  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  html, body {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.eh-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--eh-card) 0%,
+    var(--eh-line) 50%,
+    var(--eh-card) 100%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eh-shimmer {
+    animation: eh-shimmer-slide 1.4s ease-in-out infinite;
+  }
+  @keyframes eh-shimmer-slide {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+  .animate-sheet-up {
+    animation: eh-sheet-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes eh-sheet-up {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
