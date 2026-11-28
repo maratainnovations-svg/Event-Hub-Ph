@@ -1,12 +1,10 @@
 {
-  "projectId": "turnkey-scanner-pbpf3",
-  "appId": "1:175056347301:web:69ce5e04d25bba421bad4c",
-  "apiKey": "AIzaSyBj5qgo1TMFTag9U-TumYRqoq9t3yNWR-M",
-  "authDomain": "turnkey-scanner-pbpf3.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-c4225d99-3e27-4983-b69c-02e3c1764a78",
-  "storageBucket": "turnkey-scanner-pbpf3.firebasestorage.app",
-  "messagingSenderId": "175056347301",
-  "measurementId": "",
-  "oAuthClientId": "175056347301-eumv537guhopqfr7ofkfn5opcpotlmin.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "event-hub-ph",
+  "appId": "1:596865628794:web:adb1401ca7e4bb39a699c3",
+  "apiKey": "AIzaSyDUienKc4_4x6leCy43uSGzj6GLRf4jdxU",
+  "authDomain": "event-hub-ph.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "event-hub-ph.firebasestorage.app",
+  "messagingSenderId": "596865628794",
+  "measurementId": "G-HP5HDNXLJT"
 }
