@@ -847,6 +847,16 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
+    const ua = navigator.userAgent || '';
+    const inAppBrowser = /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|Snapchat|; wv\)/i.test(ua);
+    if (inAppBrowser) {
+      if (/Android/i.test(ua)) {
+        const { host, pathname, search } = window.location;
+        window.location.href = `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;end`;
+      }
+      setAuthError('Google sign-in is not allowed inside Facebook or Messenger. Tap the ⋮ or ••• menu and choose "Open in browser", then sign in.');
+      return;
+    }
     setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
