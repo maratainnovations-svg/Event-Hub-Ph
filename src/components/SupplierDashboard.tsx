@@ -318,7 +318,7 @@ export function SupplierDashboard({
           onClick={() => setTab('requests')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'requests'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -331,7 +331,7 @@ export function SupplierDashboard({
           onClick={() => setTab('messages')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'messages'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -344,7 +344,7 @@ export function SupplierDashboard({
           onClick={() => setTab('calendar')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'calendar'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -357,7 +357,7 @@ export function SupplierDashboard({
           onClick={() => setTab('packages')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'packages'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -370,7 +370,7 @@ export function SupplierDashboard({
           onClick={() => setTab('ads')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'ads'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -1101,7 +1101,7 @@ export function SupplierDashboard({
               <button
                 type="submit"
                 disabled={adSubmitting}
-                className="w-full min-h-[48px] rounded-xl bg-[var(--eh-ink)] text-[var(--eh-bg)] font-semibold text-sm cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50"
+                className="w-full min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm cursor-pointer transition-colors disabled:opacity-50"
               >
                 {adSubmitting ? 'Submitting Ad Campaign...' : `Submit Ad (${formatPhp(adBudget)})`}
               </button>

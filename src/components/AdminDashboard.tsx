@@ -230,7 +230,7 @@ export function AdminDashboard({
           onClick={() => setTab('apps')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'apps'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -243,7 +243,7 @@ export function AdminDashboard({
           onClick={() => setTab('reports')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'reports'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -256,7 +256,7 @@ export function AdminDashboard({
           onClick={() => setTab('comm')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'comm'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >
@@ -270,7 +270,7 @@ export function AdminDashboard({
             onClick={() => setTab('ids')}
             className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
               tab === 'ids'
-                ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+                ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
                 : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
             }`}
           >
@@ -284,7 +284,7 @@ export function AdminDashboard({
           onClick={() => setTab('ads')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
             tab === 'ads'
-              ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+              ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
               : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
           }`}
         >

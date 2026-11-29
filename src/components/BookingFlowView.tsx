@@ -445,7 +445,7 @@ export function BookingFlowView({
                     }}
                     className={`min-h-[44px] px-4 py-2 rounded-xl border text-sm font-medium active:scale-95 transition-all cursor-pointer ${
                       selected
-                        ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+                        ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
                         : 'bg-[var(--eh-card)]/70 backdrop-blur-[16px] text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
                     }`}
                   >

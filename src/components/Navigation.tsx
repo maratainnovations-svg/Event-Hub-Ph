@@ -9,9 +9,7 @@ import {
   LogOut,
   MessageSquare,
   Moon,
-  Search,
   ShieldCheck,
-  SlidersHorizontal,
   Sun,
   Upload,
   User,
@@ -53,17 +51,11 @@ const NAV_ITEMS: { id: AppTab; label: string; mobileLabel?: string; icon: typeof
 ];
 
 export function TopBar({
-  activeTab,
-  isTabActive,
   userAccount,
   isAdmin,
   isApprovedSupplier,
   isAuthenticated,
   isDark,
-  searchQuery = '',
-  activeFilterCount = 0,
-  onSearchChange,
-  onOpenFilters,
   onSelectTab,
   onToggleTheme,
   onOpenSupplierDashboard,
@@ -76,7 +68,6 @@ export function TopBar({
 }: NavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const showMobileSearch = isTabActive && activeTab === 'home' && Boolean(onSearchChange);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -89,77 +80,21 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 pt-safe border-b border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/85 backdrop-blur-[16px] shadow-sm">
-      <div className="w-full max-w-[430px] mx-auto min-h-[60px] px-4 py-1.5 flex items-center justify-between gap-2">
-        {/* Brand wordmark when not in search-first explore bar */}
-        {!showMobileSearch && (
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(6);
-              onSelectTab('home');
-            }}
-            aria-label="EventHub PH Home"
-            className="inline-flex items-center min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BrandLogo size="sm" />
-          </button>
-        )}
+    <header className="sticky top-0 z-30 pt-safe border-b border-[var(--eh-line)] bg-[var(--eh-glass-nav)] backdrop-blur-[18px]">
+      <div className="w-full max-w-[430px] mx-auto min-h-[58px] px-4 py-1.5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onSelectTab('home');
+          }}
+          aria-label="EventHub PH Home"
+          className="inline-flex items-center min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer active:opacity-80 transition-opacity"
+        >
+          <BrandLogo size="sm" />
+        </button>
 
-        {/* Mobile search-first header on Explore */}
-        {showMobileSearch && (
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic(6);
-                onSelectTab('home');
-              }}
-              aria-label="EventHub PH"
-              className="shrink-0 w-11 h-11 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-elevated)]/65 backdrop-blur-[16px] text-[var(--eh-accent)] font-display italic font-bold text-sm tracking-tight flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-            >
-              EH
-            </button>
-            <div className="relative flex-1 min-w-0">
-              <Search
-                strokeWidth={1.5}
-                className="w-4 h-4 text-[var(--eh-icon-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => onSearchChange?.(e.target.value)}
-                placeholder="Search suppliers, towns"
-                aria-label="Search suppliers"
-                className="w-full h-11 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-elevated)]/65 backdrop-blur-[16px] pl-9 pr-3 text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none focus:border-[var(--eh-glass-border-hover)] focus:bg-[var(--eh-card)]/85 transition-colors"
-              />
-            </div>
-            {onOpenFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic(6);
-                  onOpenFilters();
-                }}
-                aria-label="Open filters"
-                className={`relative shrink-0 w-11 h-11 rounded-xl border border-[var(--eh-glass-border)] backdrop-blur-[16px] inline-flex items-center justify-center active:scale-95 transition-colors cursor-pointer ${
-                  activeFilterCount > 0
-                    ? 'bg-[var(--eh-cat-active-bg)]/85 text-[var(--eh-accent)] border-[var(--eh-cat-active-border)]'
-                    : 'bg-[var(--eh-elevated)]/65 text-[var(--eh-icon-muted)]'
-                }`}
-              >
-                <SlidersHorizontal strokeWidth={1.5} className="w-4 h-4" />
-                {activeFilterCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--eh-accent)] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Primary account menu action or Sign in button */}
+        {/* Primary account menu action or understated Sign in button */}
         {!isAuthenticated ? (
           <button
             type="button"
@@ -167,7 +102,7 @@ export function TopBar({
               triggerHaptic(6);
               onOpenAuthModal?.();
             }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer shadow-sm transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-full bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white active:scale-[0.97] text-xs font-semibold tracking-[0.01em] whitespace-nowrap shrink-0 cursor-pointer shadow-sm shadow-[var(--eh-brand)]/25 transition-all"
           >
             Sign in
           </button>
@@ -182,12 +117,10 @@ export function TopBar({
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="Account menu"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-2.5 text-xs font-medium text-[var(--eh-ink)] hover:opacity-85 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)]/90 backdrop-blur-[16px] px-3.5 text-xs font-medium text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-[0_2px_10px_-4px_rgba(18,20,23,0.08)]"
             >
               <User strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
-              {!showMobileSearch && (
-                <span className="max-w-[96px] truncate">{userAccount.name.split(' ')[0]}</span>
-              )}
+              <span className="max-w-[96px] truncate">{userAccount.name.split(' ')[0]}</span>
             </button>
 
           {menuOpen && (
@@ -334,7 +267,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] z-30 pb-safe border-t md:border-x border-[var(--eh-glass-border)] bg-[var(--eh-card)]/85 backdrop-blur-[16px] shadow-lg grid grid-cols-5 px-1"
+      className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[430px] z-30 pb-safe border-t md:border-x border-[var(--eh-line)] bg-[var(--eh-card)]/92 backdrop-blur-[20px] shadow-[0_-4px_24px_-8px_rgba(18,20,23,0.08)] grid grid-cols-5 px-1"
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -353,22 +286,22 @@ export function MobileBottomNav({
               triggerHaptic(6);
               onSelectTab(item.id);
             }}
-            className={`relative min-h-[64px] py-2 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.01em] active:scale-95 transition-colors cursor-pointer ${
-              active ? 'text-[var(--eh-accent)] font-semibold' : 'text-[var(--eh-mute)] font-medium'
+            className={`relative min-h-[60px] py-2 flex flex-col items-center justify-center gap-1 text-[11px] tracking-[0.01em] active:scale-95 transition-colors cursor-pointer ${
+              active ? 'text-[var(--eh-brand)] font-semibold' : 'text-[var(--eh-mute)] font-medium'
             }`}
           >
             {active && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2px] rounded-full bg-[var(--eh-accent)]"
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full bg-[var(--eh-brand)]"
               />
             )}
             <span className="relative w-9 h-6 flex items-center justify-center">
               <Icon
                 className={`w-[19px] h-[19px] ${
-                  active ? 'text-[var(--eh-accent)]' : 'text-[var(--eh-icon-muted)]'
+                  active ? 'text-[var(--eh-brand)]' : 'text-[var(--eh-icon-muted)]'
                 }`}
-                strokeWidth={active ? 1.85 : 1.5}
+                strokeWidth={active ? 1.85 : 1.4}
               />
               {badgeCount > 0 && (
                 <span

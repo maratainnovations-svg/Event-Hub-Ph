@@ -264,7 +264,7 @@ export function BookingsView({
                 }}
                 className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
                   active
-                    ? 'bg-[var(--eh-ink)] text-[var(--eh-bg)] border-[var(--eh-ink)]'
+                    ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
                     : 'bg-[var(--eh-card)]/75 text-[var(--eh-ink)] border-[var(--eh-glass-border)] hover:border-[var(--eh-glass-border-hover)]'
                 }`}
               >

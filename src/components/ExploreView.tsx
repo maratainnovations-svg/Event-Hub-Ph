@@ -442,28 +442,71 @@ export function ExploreView({
   };
 
   return (
-    <div className="space-y-3.5">
-      {/* Quick Location Selector */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => openLocationPicker(false)}
-          aria-label="Choose Zamboanga Peninsula city, municipality, or province"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--eh-ink)] min-h-[44px] max-w-[75%] py-1 pr-2 cursor-pointer active:opacity-80"
-        >
-          <MapPin strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)] shrink-0" />
-          <span className="truncate">{getLocationLabel(filters.town)}</span>
-          <ChevronDown strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)] shrink-0" />
-        </button>
-        {activeFilterCount > 0 && (
+    <div className="space-y-4">
+      {/* Luxury Floating Search & Filter Capsule */}
+      <div className="space-y-1.5">
+        <div className="w-full h-12 rounded-full border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)] shadow-[0_6px_24px_-6px_rgba(18,20,23,0.08)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.45)] flex items-center pl-4 pr-1.5 gap-2.5 focus-within:border-[var(--eh-ink)]/35 transition-colors">
+          <Search
+            strokeWidth={1.6}
+            className="w-4 h-4 text-[var(--eh-ink)] shrink-0 pointer-events-none"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            placeholder="Search photographers, venues, towns..."
+            aria-label="Search suppliers"
+            className="flex-1 min-w-0 h-full bg-transparent text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none"
+          />
+          <span aria-hidden="true" className="h-5 w-px bg-[var(--eh-line)] shrink-0" />
           <button
             type="button"
-            onClick={handleResetAll}
-            className="min-h-[44px] px-2 text-xs font-semibold text-[var(--eh-accent)] whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => {
+              triggerHaptic(6);
+              onSetFilterOpen(true);
+            }}
+            aria-label="Open filters"
+            className={`relative shrink-0 w-10 h-10 min-w-[44px] min-h-[44px] rounded-full inline-flex items-center justify-center active:scale-95 transition-colors cursor-pointer ${
+              activeFilterCount > 0
+                ? 'bg-[var(--eh-brand)] text-white'
+                : 'text-[var(--eh-icon-muted)] hover:bg-[var(--eh-elevated)]'
+            }`}
           >
-            Reset ({activeFilterCount})
+            <SlidersHorizontal strokeWidth={1.6} className="w-4 h-4" />
+            {activeFilterCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[var(--eh-accent)] text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-[var(--eh-card)]">
+                {activeFilterCount}
+              </span>
+            )}
           </button>
-        )}
+        </div>
+
+        {/* Quick Location Selector */}
+        <div className="flex items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            onClick={() => openLocationPicker(false)}
+            aria-label="Choose Zamboanga Peninsula city, municipality, or province"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--eh-mute)] hover:text-[var(--eh-ink)] min-h-[44px] max-w-[75%] py-1 pr-2 cursor-pointer transition-colors"
+          >
+            <MapPin strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
+            <span className="truncate">{getLocationLabel(filters.town)}</span>
+            <ChevronDown strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
+          </button>
+          {activeFilterCount > 0 ? (
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="min-h-[44px] px-2 text-xs font-medium text-[var(--eh-accent)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Reset ({activeFilterCount})
+            </button>
+          ) : (
+            <span className="text-[11px] font-medium tracking-[0.04em] text-[var(--eh-mute)]">
+              Curated Portfolio
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Active Filter Controls Strip */}
@@ -480,7 +523,7 @@ export function ExploreView({
                 triggerHaptic(6);
                 chip.onClear();
               }}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] hover:border-[var(--eh-glass-border-hover)] px-3.5 py-2 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all shadow-sm"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-full border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)] hover:border-[var(--eh-ink)]/30 px-3.5 py-2 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all"
             >
               <span>{chip.label}</span>
               <X strokeWidth={1.75} className="w-3.5 h-3.5 text-[var(--eh-mute)]" />
@@ -498,7 +541,7 @@ export function ExploreView({
         </div>
       )}
 
-      {/* Swipeable Spotlight Banner Carousel */}
+      {/* Swipeable Editorial Spotlight Carousel */}
       <section aria-label="Featured collections" className="relative">
         <div
           ref={carouselRef}
@@ -517,22 +560,22 @@ export function ExploreView({
                   onCategoryChange(banner.categoryTarget);
                 }
               }}
-              className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-lg shadow-black/25"
+              className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-[0_12px_32px_-12px_rgba(18,20,23,0.22)]"
             >
               <img
                 src={banner.image}
                 alt={banner.title}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E]/92 via-[#090B0E]/48 to-transparent p-3.5 flex flex-col justify-end">
-                <span className="w-fit inline-flex items-center rounded-full bg-black/45 backdrop-blur-[16px] border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.02em] text-[#E5C07B]">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#090A0D]/90 via-[#090A0D]/40 to-transparent p-4 flex flex-col justify-end">
+                <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FF8EC4]">
                   {banner.kicker}
                 </span>
-                <h2 className="font-display text-[15px] font-bold text-[#F4F5F7] leading-snug line-clamp-2 mt-1.5">
+                <h2 className="font-display text-[17px] font-semibold text-white leading-snug line-clamp-2 mt-1">
                   {banner.title}
                 </h2>
-                <span className="mt-1 text-[11px] font-medium text-[#F4F5F7]/85 underline underline-offset-2">
+                <span className="mt-1.5 text-[11px] font-medium text-white/85 underline underline-offset-4 decoration-white/40">
                   {banner.actionLabel}
                 </span>
               </div>
@@ -540,12 +583,12 @@ export function ExploreView({
           ))}
         </div>
 
-        <div className="flex justify-center gap-1.5 mt-2" aria-hidden="true">
+        <div className="flex justify-center gap-1.5 mt-2.5" aria-hidden="true">
           {combinedBanners.map((b, i) => (
             <span
               key={b.id}
               className={`h-1 rounded-full transition-all ${
-                spotlightIndex === i ? 'w-4 bg-[var(--eh-accent)]' : 'w-1.5 bg-[var(--eh-line)]'
+                spotlightIndex === i ? 'w-4 bg-[var(--eh-brand)]' : 'w-1.5 bg-[var(--eh-line)]'
               }`}
             />
           ))}
@@ -577,16 +620,16 @@ export function ExploreView({
                 className="flex flex-col items-center justify-start gap-1.5 py-0.5 px-0.5 rounded-xl transition-transform active:scale-95 cursor-pointer group min-h-[74px]"
               >
                 <span
-                  className={`w-12 h-12 rounded-[14px] border backdrop-blur-[16px] flex items-center justify-center transition-all ${
+                  className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-all ${
                     active
-                      ? 'bg-[var(--eh-cat-active-bg)]/80 border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-sm'
-                      : 'bg-[var(--eh-cat-bg)]/75 border-[var(--eh-glass-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
+                      ? 'bg-[var(--eh-cat-active-bg)] border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-[0_4px_12px_-4px_rgba(225,29,116,0.18)]'
+                      : 'bg-[var(--eh-cat-bg)] border-[var(--eh-cat-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
                   }`}
                 >
-                  <Icon className="w-6 h-6" />
+                  <Icon className="w-[22px] h-[22px]" />
                 </span>
                 <span
-                  className={`text-[11px] tracking-[0.015em] leading-[1.2] text-center line-clamp-2 min-h-[26px] w-full transition-colors ${
+                  className={`text-[11px] tracking-[0.01em] leading-[1.2] text-center line-clamp-2 min-h-[26px] w-full transition-colors ${
                     active
                       ? 'text-[var(--eh-cat-active-accent)] font-semibold'
                       : 'text-[var(--eh-cat-label)] font-medium'

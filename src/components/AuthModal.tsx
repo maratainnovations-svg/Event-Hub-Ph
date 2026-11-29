@@ -10,7 +10,6 @@ interface AuthModalProps {
   authError: string;
   onClose: () => void;
   onGoogleSignIn: (mode: 'in' | 'up') => void;
-  onOpenSupplierPortal: () => void;
 }
 
 const GoogleIcon = (
@@ -41,7 +40,6 @@ export function AuthModal({
   authError,
   onClose,
   onGoogleSignIn,
-  onOpenSupplierPortal,
 }: AuthModalProps) {
   const [mode, setMode] = useState<'in' | 'up'>('in');
 
@@ -85,20 +83,6 @@ export function AuthModal({
               {mode === 'in' ? 'Create an account' : 'Sign in'}
             </button>
           </div>
-        </div>
-
-        <div className="pt-4 border-t border-[var(--eh-glass-border)] text-center text-xs text-[var(--eh-mute)]">
-          Offer event services?{' '}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenSupplierPortal();
-            }}
-            className="underline font-semibold text-[var(--eh-ink)] hover:text-[var(--eh-brand)] cursor-pointer min-h-[44px] px-1 py-1 inline-flex items-center"
-          >
-            Become a supplier
-          </button>
         </div>
       </div>
     </SpringSheet>

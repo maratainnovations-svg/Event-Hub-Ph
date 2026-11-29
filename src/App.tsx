@@ -2679,10 +2679,6 @@ export default function App() {
           setAuthModalOpen(false);
           handleGoogleSignIn();
         }}
-        onOpenSupplierPortal={() => {
-          setAuthModalOpen(false);
-          setSupplierPortalOpen(true);
-        }}
       />
 
       {toast && (
