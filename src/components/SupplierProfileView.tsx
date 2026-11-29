@@ -14,7 +14,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { formatPhp } from '../data/suppliers';
+import { formatPhp, getMaxBookingsPerDay } from '../data/suppliers';
 import type { Booking, IdStatus, Review, Supplier, SupplierMediaItem } from '../types';
 import { getSupplierResponseStats } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
@@ -73,6 +73,8 @@ export function SupplierProfileView({
   onReportSupplier,
 }: SupplierProfileViewProps) {
   const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
+  const [loadedSlides, setLoadedSlides] = useState<Record<string, boolean>>({});
+  const [loadedLightboxSrc, setLoadedLightboxSrc] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [packageSheetOpen, setPackageSheetOpen] = useState(false);
@@ -90,7 +92,7 @@ export function SupplierProfileView({
         counts.set(b.eventDate, (counts.get(b.eventDate) || 0) + 1);
       }
     }
-    const maxPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+    const maxPerDay = getMaxBookingsPerDay(supplier);
     const today = new Date();
     const list: { iso: string; dayLabel: string; monthDay: string; open: boolean; isPreferred: boolean }[] = [];
 
@@ -290,15 +292,26 @@ export function SupplierProfileView({
                               </span>
                             </>
                           ) : !hasFailed ? (
-                            <img
-                              src={slide.src}
-                              alt={slide.caption}
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedSlides((prev) => ({ ...prev, [slide.id]: true }))
-                              }
-                              className="w-full h-full object-cover"
-                            />
+                            <>
+                              {!loadedSlides[slide.id] && (
+                                <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
+                              )}
+                              <img
+                                src={slide.src}
+                                alt={slide.caption}
+                                referrerPolicy="no-referrer"
+                                onLoad={() =>
+                                  setLoadedSlides((prev) => ({ ...prev, [slide.id]: true }))
+                                }
+                                onError={() => {
+                                  setFailedSlides((prev) => ({ ...prev, [slide.id]: true }));
+                                  setLoadedSlides((prev) => ({ ...prev, [slide.id]: true }));
+                                }}
+                                className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${
+                                  loadedSlides[slide.id] ? 'opacity-100' : 'opacity-0'
+                                }`}
+                              />
+                            </>
                           ) : (
                             <div
                               className="w-full h-full flex items-end p-6 text-white font-display text-4xl font-bold"
@@ -401,7 +414,7 @@ export function SupplierProfileView({
                   <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 mt-1 animate-pulse" />
                   <div className="space-y-0.5 min-w-0">
                     <p className="font-bold text-amber-700 dark:text-amber-300">
-                      Accepts Double Booking ({supplier.maxBookingsPerDay || 2} events / day max)
+                      Accepts Double Booking ({getMaxBookingsPerDay(supplier)} events / day max)
                     </p>
                     <p className="text-[var(--eh-mute)] leading-relaxed">
                       {supplier.doubleBookingNote ||
@@ -520,7 +533,7 @@ export function SupplierProfileView({
                           <button
                             type="button"
                             onClick={() => openPackagePicker(idx)}
-                            className="min-h-[44px] rounded-xl border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-4 py-2 active:scale-95 transition-all cursor-pointer"
+                            className="min-h-[44px] rounded-xl border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-4 py-2 active:scale-[0.95] transition-all duration-150 ease-out cursor-pointer"
                           >
                             Select
                           </button>
@@ -559,12 +572,25 @@ export function SupplierProfileView({
                                   </span>
                                 </>
                               ) : (
-                                <img
-                                  src={m.dataUrl}
-                                  alt={`${pkg.name} sample`}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-cover"
-                                />
+                                <>
+                                  {!loadedSlides[m.id] && (
+                                    <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
+                                  )}
+                                  <img
+                                    src={m.dataUrl}
+                                    alt={`${pkg.name} sample`}
+                                    referrerPolicy="no-referrer"
+                                    onLoad={() =>
+                                      setLoadedSlides((prev) => ({ ...prev, [m.id]: true }))
+                                    }
+                                    onError={() =>
+                                      setLoadedSlides((prev) => ({ ...prev, [m.id]: true }))
+                                    }
+                                    className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${
+                                      loadedSlides[m.id] ? 'opacity-100' : 'opacity-0'
+                                    }`}
+                                  />
+                                </>
                               )}
                             </button>
                           );
@@ -634,10 +660,16 @@ export function SupplierProfileView({
             onToggleSave(supplier.id);
           }}
           aria-label={isSaved ? 'Remove from saved' : 'Save supplier'}
-          className="min-h-[48px] min-w-[56px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] px-3 active:scale-95 transition-transform cursor-pointer"
+          className={`group/save min-h-[48px] min-w-[56px] inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border px-3 active:scale-[0.94] transition-all duration-150 ease-out cursor-pointer ${
+            isSaved
+              ? 'border-[var(--eh-cat-active-border)] bg-[var(--eh-cat-active-bg)] text-[var(--eh-brand)]'
+              : 'border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)]'
+          }`}
         >
           <Heart
-            className={`w-4 h-4 ${isSaved ? 'text-[var(--eh-brand)]' : 'text-[var(--eh-ink)]'}`}
+            className={`w-4 h-4 transition-transform duration-150 ease-out group-active/save:scale-90 ${
+              isSaved ? 'text-[var(--eh-brand)] scale-105' : 'text-[var(--eh-ink)]'
+            }`}
             fill={isSaved ? 'currentColor' : 'none'}
           />
           <span className="text-[10px] font-semibold">{isSaved ? 'Saved' : 'Save'}</span>
@@ -647,7 +679,7 @@ export function SupplierProfileView({
           <button
             type="button"
             onClick={() => openPackagePicker(0)}
-            className="flex-1 min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.98] transition-all cursor-pointer"
+            className="flex-1 min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
           >
             Select Package & Book
           </button>
@@ -738,7 +770,7 @@ export function SupplierProfileView({
                         setPackageSheetOpen(false);
                         onOpenIdVerification();
                       }}
-                      className="w-full min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 py-2 cursor-pointer"
+                      className="w-full min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-xs px-4 py-2 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out cursor-pointer"
                     >
                       Open ID Verification
                     </button>
@@ -752,7 +784,7 @@ export function SupplierProfileView({
                     setPackageSheetOpen(false);
                     onStartBooking(supplier.id, selectedPkgIndex, pickedPreviewDateIso);
                   }}
-                  className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
                 >
                   Continue to Date · {formatPhp(selectedPackage.price)}
                 </button>
@@ -797,12 +829,25 @@ export function SupplierProfileView({
                 className="max-w-full max-h-[78vh] rounded-xl"
               />
             ) : (
-              <img
-                src={slides[lightboxIndex].src}
-                alt={slides[lightboxIndex].caption}
-                referrerPolicy="no-referrer"
-                className="max-w-full max-h-[78vh] object-contain rounded-xl select-none"
-              />
+              <>
+                {loadedLightboxSrc !== slides[lightboxIndex].src && (
+                  <div
+                    aria-hidden="true"
+                    className="w-full max-w-[380px] aspect-[16/10] rounded-xl eh-shimmer opacity-25"
+                  />
+                )}
+                <img
+                  src={slides[lightboxIndex].src}
+                  alt={slides[lightboxIndex].caption}
+                  referrerPolicy="no-referrer"
+                  onLoad={() => setLoadedLightboxSrc(slides[lightboxIndex].src)}
+                  className={`max-w-full max-h-[78vh] object-contain rounded-xl select-none transition-opacity duration-200 ${
+                    loadedLightboxSrc === slides[lightboxIndex].src
+                      ? 'opacity-100'
+                      : 'opacity-0 absolute'
+                  }`}
+                />
+              </>
             )}
 
             {slides.length > 1 && (

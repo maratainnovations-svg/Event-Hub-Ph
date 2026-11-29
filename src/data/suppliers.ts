@@ -470,8 +470,8 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     bookedDays: [6, 13, 20],
     allowsDoubleBooking: true,
-    maxBookingsPerDay: 3,
-    doubleBookingNote: '3 sound and lighting systems for simultaneous events',
+    maxBookingsPerDay: 2,
+    doubleBookingNote: 'Up to 2 sound and lighting setups for simultaneous events per day',
     packages: [
       {
         name: 'Intimate Audio + Lights',
@@ -563,8 +563,8 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     bookedDays: [5, 13, 26],
     allowsDoubleBooking: true,
-    maxBookingsPerDay: 3,
-    doubleBookingNote: '3 independent photo & 360 booth rigs available',
+    maxBookingsPerDay: 2,
+    doubleBookingNote: 'Up to 2 photo & 360 booth setups per day',
     packages: [
       {
         name: 'Classic Unlimited 2hrs',
@@ -621,8 +621,8 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     bookedDays: [12, 19, 26],
     allowsDoubleBooking: true,
-    maxBookingsPerDay: 4,
-    doubleBookingNote: 'Large furniture and tent inventory for multiple venues',
+    maxBookingsPerDay: 2,
+    doubleBookingNote: 'Up to 2 event rental dispatches per day',
     packages: [
       {
         name: '100 Tiffany Chairs',
@@ -730,6 +730,18 @@ export function shuffleArray<T>(items: readonly T[]): T[] {
 export function buildShuffledCategories(): string[] {
   const [all, ...rest] = CATEGORIES;
   return [all, ...shuffleArray(rest)];
+}
+
+export const MAX_SUPPLIER_BOOKINGS_PER_DAY = 2;
+
+export function getMaxBookingsPerDay(
+  supplier: Pick<Supplier, 'allowsDoubleBooking' | 'maxBookingsPerDay'>
+): number {
+  if (!supplier.allowsDoubleBooking) return 1;
+  return Math.min(
+    MAX_SUPPLIER_BOOKINGS_PER_DAY,
+    Math.max(1, supplier.maxBookingsPerDay ?? MAX_SUPPLIER_BOOKINGS_PER_DAY)
+  );
 }
 
 export function formatPhp(amount: number): string {

@@ -1,45 +1,21 @@
-import { useState, useRef, useEffect } from 'react';
 import {
   Bell,
   Bookmark,
-  Briefcase,
   CalendarCheck2,
   Compass,
-  Download,
-  LogOut,
   MessageSquare,
-  Moon,
-  ShieldCheck,
-  Sun,
-  Upload,
   User,
 } from 'lucide-react';
-import type { AppTab, UserAccount } from '../types';
+import type { AppTab } from '../types';
 import { triggerHaptic } from '../utils/haptics';
 import { BrandLogo } from './BrandLogo';
 
 interface NavigationProps {
   activeTab: AppTab;
   isTabActive: boolean;
-  userAccount: UserAccount;
-  isAdmin: boolean;
-  isApprovedSupplier: boolean;
-  isAuthenticated: boolean;
-  isDark: boolean;
-  unreadMessageCount: number;
-  searchQuery?: string;
-  activeFilterCount?: number;
-  onSearchChange?: (val: string) => void;
-  onOpenFilters?: () => void;
+  unreadNotificationCount?: number;
   onSelectTab: (tab: AppTab) => void;
-  onToggleTheme: () => void;
-  onOpenSupplierDashboard: () => void;
-  onOpenAdminDashboard: () => void;
-  onOpenIdReupload?: () => void;
-  onOpenAuthModal?: () => void;
-  canInstallApp?: boolean;
-  onInstallApp?: () => void;
-  onSignOut: () => void;
+  onLogoClick?: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; mobileLabel?: string; icon: typeof Compass }[] = [
@@ -47,37 +23,17 @@ const NAV_ITEMS: { id: AppTab; label: string; mobileLabel?: string; icon: typeof
   { id: 'saved', label: 'Saved', icon: Bookmark },
   { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
   { id: 'messages', label: 'Messages', icon: MessageSquare },
-  { id: 'notifications', label: 'Notifications', mobileLabel: 'Alerts', icon: Bell },
+  { id: 'me', label: 'Me', icon: User },
 ];
 
 export function TopBar({
-  userAccount,
-  isAdmin,
-  isApprovedSupplier,
-  isAuthenticated,
-  isDark,
+  activeTab,
+  isTabActive,
+  unreadNotificationCount = 0,
   onSelectTab,
-  onToggleTheme,
-  onOpenSupplierDashboard,
-  onOpenAdminDashboard,
-  onOpenIdReupload,
-  onOpenAuthModal,
-  canInstallApp = false,
-  onInstallApp,
-  onSignOut,
+  onLogoClick,
 }: NavigationProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
+  const notificationsActive = isTabActive && activeTab === 'notifications';
 
   return (
     <header className="sticky top-0 z-30 pt-safe border-b border-[var(--eh-line)] bg-[var(--eh-glass-nav)] backdrop-blur-[18px]">
@@ -86,164 +42,51 @@ export function TopBar({
           type="button"
           onClick={() => {
             triggerHaptic(6);
-            onSelectTab('home');
+            if (onLogoClick) {
+              onLogoClick();
+            } else {
+              onSelectTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
           }}
-          aria-label="EventHub PH Home"
-          className="inline-flex items-center min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer active:opacity-80 transition-opacity"
+          aria-label="EventHub PH — Return to top or home"
+          className="inline-flex items-center min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] active:opacity-80 transition-all"
         >
           <BrandLogo size="sm" />
         </button>
 
-        {/* Primary account menu action or understated Sign in button */}
-        {!isAuthenticated ? (
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(6);
-              onOpenAuthModal?.();
-            }}
-            className="min-h-[44px] px-5 py-2 rounded-full bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white active:scale-[0.97] text-xs font-semibold tracking-[0.01em] whitespace-nowrap shrink-0 cursor-pointer shadow-sm shadow-[var(--eh-brand)]/25 transition-all"
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(6);
+            onSelectTab(notificationsActive ? 'home' : 'notifications');
+          }}
+          aria-label="Notifications"
+          aria-pressed={notificationsActive}
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+        >
+          <span
+            className={`relative w-10 h-10 rounded-xl border inline-flex items-center justify-center transition-colors ${
+              notificationsActive
+                ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)] text-white shadow-sm shadow-[var(--eh-brand)]/25'
+                : 'border-[var(--eh-cat-active-border)]/65 bg-[var(--eh-cat-active-bg)] text-[var(--eh-brand)] hover:border-[var(--eh-brand)]'
+            }`}
           >
-            Sign in
-          </button>
-        ) : (
-          <div className="relative shrink-0" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic(6);
-                setMenuOpen((prev) => !prev);
-              }}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label="Account menu"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)]/90 backdrop-blur-[16px] px-3.5 text-xs font-medium text-[var(--eh-ink)] hover:border-[var(--eh-glass-border-hover)] active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-[0_2px_10px_-4px_rgba(18,20,23,0.08)]"
-            >
-              <User strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
-              <span className="max-w-[96px] truncate">{userAccount.name.split(' ')[0]}</span>
-            </button>
-
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)]/92 backdrop-blur-[20px] shadow-2xl p-2 z-50"
-            >
-              <div className="px-3 py-2.5 border-b border-[var(--eh-glass-border)]">
-                <p className="text-sm font-semibold text-[var(--eh-ink)] truncate">{userAccount.name}</p>
-                <p className="text-xs text-[var(--eh-mute)] truncate">{userAccount.email}</p>
-                <p className="mt-1 text-xs text-[var(--eh-mute)]">
-                  ID status:{' '}
-                  <span
-                    className={`font-semibold capitalize ${
-                      userAccount.idStatus === 'verified'
-                        ? 'text-[var(--eh-ok)]'
-                        : userAccount.idStatus === 'rejected'
-                        ? 'text-[var(--eh-brand)]'
-                        : 'text-[var(--eh-sun)]'
-                    }`}
-                  >
-                    {userAccount.idStatus}
-                  </span>
-                </p>
-              </div>
-
-              <div className="py-1 space-y-0.5">
-                {userAccount.idStatus !== 'verified' && onOpenIdReupload && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      triggerHaptic(6);
-                      onOpenIdReupload();
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-[var(--eh-brand)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>
-                      {userAccount.idStatus === 'rejected' ? 'Re-upload ID' : 'Update ID photo'}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    triggerHaptic(6);
-                    onToggleTheme();
-                    setMenuOpen(false);
-                  }}
-                  className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                >
-                  {isDark ? <Sun className="w-4 h-4 text-[var(--eh-sun)]" /> : <Moon className="w-4 h-4" />}
-                  <span>{isDark ? 'Switch to light mode' : 'Switch to dark mode'}</span>
-                </button>
-
-                {canInstallApp && onInstallApp && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      triggerHaptic(6);
-                      onInstallApp();
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 text-[var(--eh-brand)]" />
-                    <span>Install EventHub PH</span>
-                  </button>
-                )}
-
-                {isApprovedSupplier && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onOpenSupplierDashboard();
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                  >
-                    <Briefcase className="w-4 h-4 text-[var(--eh-brand)]" />
-                    <span>Supplier dashboard</span>
-                  </button>
-                )}
-
-                {isAdmin && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onOpenAdminDashboard();
-                      setMenuOpen(false);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-ink)] hover:bg-[var(--eh-bg)] transition-colors text-left cursor-pointer"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-[var(--eh-ok)]" />
-                    <span>Admin dashboard</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="pt-1 border-t border-[var(--eh-line)]">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onSignOut();
-                  }}
-                  className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-[var(--eh-brand)] hover:bg-[var(--eh-bg)] transition-colors text-left font-medium cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-            </div>
-          )}
-          </div>
-        )}
+            <Bell strokeWidth={1.85} className="w-[19px] h-[19px]" />
+            {unreadNotificationCount > 0 && (
+              <span
+                aria-label={`${unreadNotificationCount} unread alerts`}
+                className={`absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[9px] font-bold leading-none flex items-center justify-center tabular-nums ring-2 ${
+                  notificationsActive
+                    ? 'bg-white text-[var(--eh-brand)] ring-[var(--eh-brand)]'
+                    : 'bg-[var(--eh-brand)] text-white ring-[var(--eh-card)]'
+                }`}
+              >
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </span>
+            )}
+          </span>
+        </button>
       </div>
     </header>
   );
@@ -253,7 +96,6 @@ interface MobileBottomNavProps {
   activeTab: AppTab;
   isTabActive: boolean;
   unreadMessageCount?: number;
-  unreadNotificationCount?: number;
   onSelectTab: (tab: AppTab) => void;
 }
 
@@ -261,7 +103,6 @@ export function MobileBottomNav({
   activeTab,
   isTabActive,
   unreadMessageCount = 0,
-  unreadNotificationCount = 0,
   onSelectTab,
 }: MobileBottomNavProps) {
   return (
@@ -272,12 +113,7 @@ export function MobileBottomNav({
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = isTabActive && activeTab === item.id;
-        const badgeCount =
-          item.id === 'notifications'
-            ? unreadNotificationCount
-            : item.id === 'messages'
-            ? unreadMessageCount
-            : 0;
+        const badgeCount = item.id === 'messages' ? unreadMessageCount : 0;
         return (
           <button
             key={item.id}

@@ -213,7 +213,7 @@ export interface AdCampaign {
 }
 
 
-export type AppTab = 'home' | 'saved' | 'bookings' | 'messages' | 'notifications';
+export type AppTab = 'home' | 'saved' | 'bookings' | 'messages' | 'notifications' | 'me';
 export type ActiveView =
   | { kind: 'tab' }
   | { kind: 'profile'; supplierId: string }

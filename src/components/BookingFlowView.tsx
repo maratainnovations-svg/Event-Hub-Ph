@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, ShieldAlert, Upload, X } from 'lucide-react';
-import { formatPhp } from '../data/suppliers';
+import { formatPhp, getMaxBookingsPerDay } from '../data/suppliers';
 import type { Booking, EventTime, IdStatus, PaymentMethod, Supplier } from '../types';
 import { triggerHaptic } from '../utils/haptics';
 import { compressImageFile } from '../utils/imageCompress';
@@ -79,7 +79,7 @@ export function BookingFlowView({
     return map;
   }, [existingBookings, supplier.id]);
 
-  const maxAllowedPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+  const maxAllowedPerDay = getMaxBookingsPerDay(supplier);
   const blockedSet = useMemo(() => new Set(supplier.blockedDates || []), [supplier.blockedDates]);
 
   const initialDateEval = useMemo(() => {
@@ -326,7 +326,7 @@ export function BookingFlowView({
                 triggerHaptic(8);
                 setStep(2);
               }}
-              className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+              className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
             >
               Continue
             </button>
@@ -463,7 +463,7 @@ export function BookingFlowView({
               triggerHaptic(8);
               setStep(3);
             }}
-            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
           >
             Continue
           </button>
@@ -546,7 +546,7 @@ export function BookingFlowView({
               triggerHaptic(8);
               setStep(4);
             }}
-            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
           >
             Continue to deposit
           </button>
@@ -691,7 +691,7 @@ export function BookingFlowView({
                 setSubmitting(false);
               }
             }}
-            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-5 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
           >
             {submitting ? 'Sending request...' : `Pay ${formatPhp(depositAmount)} and send request`}
           </button>
@@ -727,7 +727,7 @@ export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: Book
             triggerHaptic(8);
             onViewBookings();
           }}
-          className="w-full min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+          className="w-full min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
         >
           View bookings
         </button>

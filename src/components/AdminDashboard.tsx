@@ -770,7 +770,7 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => onUpdateCommission(draftRate)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-sm font-semibold active:scale-[0.96] active:brightness-95 transition-all duration-150 ease-out cursor-pointer"
             >
               Save rate
             </button>

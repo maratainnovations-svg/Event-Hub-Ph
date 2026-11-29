@@ -13,7 +13,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { formatPhp } from '../data/suppliers';
+import { formatPhp, getMaxBookingsPerDay } from '../data/suppliers';
 import type {
   AdCampaign,
   Booking,
@@ -220,7 +220,17 @@ export function SupplierDashboard({
     return map;
   }, [incomingBookings]);
 
-  const maxAllowedPerDay = supplier.allowsDoubleBooking ? (supplier.maxBookingsPerDay || 2) : 1;
+  const confirmedDateCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of incomingBookings) {
+      if (b.status === 'Confirmed' || b.status === 'Completed') {
+        map.set(b.eventDate, (map.get(b.eventDate) || 0) + 1);
+      }
+    }
+    return map;
+  }, [incomingBookings]);
+
+  const maxAllowedPerDay = getMaxBookingsPerDay(supplier);
 
   const handleFileChange = async (
     e: ChangeEvent<HTMLInputElement>,
@@ -458,26 +468,46 @@ export function SupplierDashboard({
                       </div>
                     </div>
 
-                    {booking.status === 'Pending' && (
-                      <div className="flex items-center gap-2.5 pt-2 border-t border-[var(--eh-line)]">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleStatus('Declined')}
-                          className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 cursor-pointer"
-                        >
-                          Decline
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleStatus('Confirmed')}
-                          className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                        >
-                          Accept booking
-                        </button>
-                      </div>
-                    )}
+                    {booking.status === 'Pending' && (() => {
+                      const confirmedOnDate = confirmedDateCounts.get(booking.eventDate) || 0;
+                      const dailyLimitReached = confirmedOnDate >= maxAllowedPerDay;
+                      return (
+                        <div className="space-y-2 pt-2 border-t border-[var(--eh-line)]">
+                          {dailyLimitReached ? (
+                            <p className="text-[11px] font-medium text-[var(--eh-brand)]">
+                              Daily limit reached: maximum of {maxAllowedPerDay}{' '}
+                              {maxAllowedPerDay === 1 ? 'event' : 'events'} already accepted on{' '}
+                              {booking.eventDate}.
+                            </p>
+                          ) : (
+                            maxAllowedPerDay === 2 &&
+                            confirmedOnDate === 1 && (
+                              <p className="text-[11px] font-medium text-[var(--eh-mute)]">
+                                1 of 2 daily booking slots already confirmed for {booking.eventDate}.
+                              </p>
+                            )
+                          )}
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleStatus('Declined')}
+                              className="flex-1 min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] disabled:opacity-40 cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy || dailyLimitReached}
+                              onClick={() => handleStatus('Confirmed')}
+                              className="flex-1 min-h-[44px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              {dailyLimitReached ? 'Day full' : 'Accept booking'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {booking.status === 'Confirmed' && (
                       <div className="pt-2 border-t border-[var(--eh-line)]">
@@ -823,7 +853,7 @@ export function SupplierDashboard({
                     setSavingListing(false);
                   }
                 }}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold disabled:opacity-40 disabled:active:scale-100 active:scale-[0.96] active:brightness-95 transition-all duration-150 ease-out cursor-pointer"
               >
                 {savingListing ? 'Saving...' : 'Save changes'}
               </button>

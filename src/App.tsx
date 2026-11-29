@@ -27,6 +27,7 @@ import { BookingDoneView, BookingFlowView } from './components/BookingFlowView';
 import { DEFAULT_FILTERS, ExploreView, type FilterState } from './components/ExploreView';
 import { IdReuploadSheet } from './components/IdReuploadSheet';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
+import { MeView } from './components/MeView';
 import { MobileBottomNav, TopBar } from './components/Navigation';
 import { NotificationsView, type NotificationItem } from './components/NotificationsView';
 import {
@@ -48,6 +49,8 @@ import { SupplierProfileView } from './components/SupplierProfileView';
 import {
   buildShuffledCategories,
   DEFAULT_SUPPLIERS,
+  getMaxBookingsPerDay,
+  MAX_SUPPLIER_BOOKINGS_PER_DAY,
   SAMPLE_ADMIN_APPLICATIONS,
   SAMPLE_ADMIN_REPORTS,
   shuffleArray,
@@ -109,6 +112,26 @@ export default function App() {
   const [idReuploadOpen, setIdReuploadOpen] = useState(false);
   const [pwaGuideOpen, setPwaGuideOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [guestFavorites, setGuestFavorites] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('eh_guest_favorites');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is string => typeof id === 'string').slice(0, 50)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('eh_guest_favorites', JSON.stringify(guestFavorites));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [guestFavorites]);
 
   const pwa = usePWAInstall();
   const isOnline = useOnlineStatus();
@@ -273,6 +296,17 @@ export default function App() {
   }, [isDark]);
 
   useEffect(() => {
+    if (view.kind === 'chat' || view.kind === 'idSupportChat') return;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [
+    view.kind,
+    view.kind === 'profile' || view.kind === 'booking' || view.kind === 'bookingDone'
+      ? view.supplierId
+      : '',
+    activeTab,
+  ]);
+
+  useEffect(() => {
     try {
       const orientation = (
         window.screen as Screen & {
@@ -366,6 +400,9 @@ export default function App() {
             ? prev
             : { kind: 'tab' }
         );
+        setActiveTab((prev) =>
+          prev === 'bookings' || prev === 'messages' || prev === 'notifications' ? 'home' : prev
+        );
       }
     });
     return () => unsub();
@@ -378,6 +415,17 @@ export default function App() {
     const userRef = doc(db, 'users', firebaseUser.uid);
 
     const ensureProfile = async () => {
+      let localPending: string[] = [];
+      try {
+        const raw = localStorage.getItem('eh_guest_favorites');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          localPending = parsed.filter((id): id is string => typeof id === 'string').slice(0, 50);
+        }
+      } catch {
+        localPending = [];
+      }
+
       try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
@@ -392,10 +440,23 @@ export default function App() {
             idNoExpiry: false,
             idSubmitted: false,
             idStatus: 'pending',
-            favorites: ['1'],
+            favorites: localPending.length > 0 ? localPending : ['1'],
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          if (localPending.length > 0) {
+            setGuestFavorites([]);
+          }
+        } else if (localPending.length > 0) {
+          const existingFavs = Array.isArray(snap.data().favorites)
+            ? (snap.data().favorites as string[])
+            : [];
+          const merged = Array.from(new Set([...existingFavs, ...localPending])).slice(0, 50);
+          await updateDoc(userRef, {
+            favorites: merged,
+            updatedAt: serverTimestamp(),
+          });
+          setGuestFavorites([]);
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, `users/${firebaseUser.uid}`);
@@ -884,8 +945,8 @@ export default function App() {
   }, [firebaseUser, isAdmin, view, adminActiveIdChatUid]);
 
   const favoritesSet = useMemo(
-    () => new Set(userAccount?.favorites || []),
-    [userAccount?.favorites]
+    () => new Set(firebaseUser ? userAccount?.favorites || [] : guestFavorites),
+    [firebaseUser, userAccount?.favorites, guestFavorites]
   );
 
   const reviewsBySupplier = useMemo(() => {
@@ -1297,7 +1358,15 @@ export default function App() {
 
   const handleToggleFavorite = async (supplierId: string) => {
     if (!firebaseUser) {
-      requireAuth('Sign in to save favorite suppliers');
+      setGuestFavorites((prev) => {
+        const next = new Set(prev);
+        if (next.has(supplierId)) {
+          next.delete(supplierId);
+        } else {
+          next.add(supplierId);
+        }
+        return Array.from(next).slice(0, 50);
+      });
       return;
     }
     if (!userAccount) return;
@@ -1343,6 +1412,21 @@ export default function App() {
     }
     const pkg = supplier.packages[payload.packageIndex];
     if (!pkg) return;
+    const maxPerDay = getMaxBookingsPerDay(supplier);
+    const activeCountOnDate = bookings.filter(
+      (b) =>
+        b.supplierId === supplier.id &&
+        b.eventDate === payload.eventDate &&
+        (b.status === 'Pending' || b.status === 'Confirmed')
+    ).length;
+    if (activeCountOnDate >= maxPerDay) {
+      showToast(
+        `${supplier.name} can only accept up to ${maxPerDay} ${
+          maxPerDay === 1 ? 'booking' : 'bookings'
+        } on ${payload.eventDate}.`
+      );
+      return;
+    }
     const bookingId = `bk_${firebaseUser.uid.slice(0, 8)}_${Date.now()}`;
     const depositAmount = Math.round(pkg.price * 0.05);
     const path = `bookings/${bookingId}`;
@@ -1582,7 +1666,29 @@ export default function App() {
     booking: Booking,
     status: 'Confirmed' | 'Declined' | 'Completed'
   ) => {
+    const targetSupplier = suppliers.find((s) => s.id === booking.supplierId);
+    const maxPerDay = targetSupplier
+      ? Math.min(MAX_SUPPLIER_BOOKINGS_PER_DAY, getMaxBookingsPerDay(targetSupplier))
+      : MAX_SUPPLIER_BOOKINGS_PER_DAY;
+
     if (view.kind === 'supplierDashboard' && view.previewOnly) {
+      if (status === 'Confirmed') {
+        const confirmedOnDate = previewSupplierBookings.filter(
+          (b) =>
+            b.id !== booking.id &&
+            b.supplierId === booking.supplierId &&
+            b.eventDate === booking.eventDate &&
+            (b.status === 'Confirmed' || b.status === 'Completed')
+        ).length;
+        if (confirmedOnDate >= maxPerDay) {
+          showToast(
+            `Daily limit reached: suppliers can only accept up to ${maxPerDay} ${
+              maxPerDay === 1 ? 'event' : 'events'
+            } per day.`
+          );
+          return;
+        }
+      }
       setPreviewSupplierBookings((prev) =>
         prev.map((b) =>
           b.id === booking.id
@@ -1595,6 +1701,23 @@ export default function App() {
     }
 
     if (!firebaseUser || (!isApprovedSupplier && !isAdmin)) return;
+    if (status === 'Confirmed') {
+      const confirmedOnDate = supplierBookings.filter(
+        (b) =>
+          b.id !== booking.id &&
+          b.supplierId === booking.supplierId &&
+          b.eventDate === booking.eventDate &&
+          (b.status === 'Confirmed' || b.status === 'Completed')
+      ).length;
+      if (confirmedOnDate >= maxPerDay) {
+        showToast(
+          `Daily limit reached: suppliers can only accept up to ${maxPerDay} ${
+            maxPerDay === 1 ? 'event' : 'events'
+          } per day.`
+        );
+        return;
+      }
+    }
     try {
       await updateDoc(doc(db, 'bookings', booking.id), {
         status,
@@ -2392,16 +2515,18 @@ export default function App() {
       <TopBar
         activeTab={activeTab}
         isTabActive={view.kind === 'tab'}
-        userAccount={effectiveUserAccount}
-        isAdmin={isAdmin}
-        isApprovedSupplier={isApprovedSupplier}
-        isAuthenticated={Boolean(firebaseUser)}
-        isDark={isDark}
-        unreadMessageCount={unreadMessageCount}
-        searchQuery={exploreQuery}
-        activeFilterCount={exploreActiveFilterCount}
-        onSearchChange={setExploreQuery}
-        onOpenFilters={() => setExploreFilterOpen(true)}
+        unreadNotificationCount={unreadNotificationCount}
+        onLogoClick={() => {
+          if (window.scrollY > 24) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+          if (view.kind !== 'tab' || activeTab !== 'home') {
+            setActiveTab('home');
+            setView({ kind: 'tab' });
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onSelectTab={(tab) => {
           if ((tab === 'bookings' || tab === 'messages' || tab === 'notifications') && !firebaseUser) {
             requireAuth('Sign in to view your bookings, messages, and alerts');
@@ -2410,26 +2535,6 @@ export default function App() {
           setActiveTab(tab);
           setView({ kind: 'tab' });
         }}
-        onToggleTheme={() => setIsDark((d) => !d)}
-        onOpenSupplierDashboard={() => {
-          if (!firebaseUser) {
-            requireAuth('Sign in to access supplier portal');
-            return;
-          }
-          setView({ kind: 'supplierDashboard', previewOnly: false });
-        }}
-        onOpenAdminDashboard={() => {
-          if (!firebaseUser) {
-            requireAuth('Sign in to access admin dashboard');
-            return;
-          }
-          setView({ kind: 'adminDashboard', previewOnly: false });
-        }}
-        onOpenIdReupload={() => setIdReuploadOpen(true)}
-        onOpenAuthModal={() => requireAuth('Sign in to manage your account')}
-        canInstallApp={!pwa.isInstalled}
-        onInstallApp={handleTriggerInstall}
-        onSignOut={handleSignOut}
       />
 
       <OfflineIndicator isOnline={isOnline} />
@@ -2468,16 +2573,36 @@ export default function App() {
             hidePricing={shouldHidePricing(activeSupplier)}
             onBack={() => setView({ kind: 'tab' })}
             onToggleSave={handleToggleFavorite}
-            onStartBooking={(supplierId, initialPackageIndex, initialEventDate) =>
-              setView({ kind: 'booking', supplierId, initialPackageIndex, initialEventDate })
-            }
-            onOpenChat={(supplierId) => setView({ kind: 'chat', supplierId })}
-            onOpenIdVerification={() => setView({ kind: 'idSupportChat' })}
-            onReportSupplier={(supplier) =>
-              handleOpenReportModal({ supplierId: supplier.id, supplierName: supplier.name })
-            }
+            onStartBooking={(supplierId, initialPackageIndex, initialEventDate) => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to send a booking request');
+                return;
+              }
+              setView({ kind: 'booking', supplierId, initialPackageIndex, initialEventDate });
+            }}
+            onOpenChat={(supplierId) => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to message suppliers');
+                return;
+              }
+              setView({ kind: 'chat', supplierId });
+            }}
+            onOpenIdVerification={() => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to check ID verification');
+                return;
+              }
+              setView({ kind: 'idSupportChat' });
+            }}
+            onReportSupplier={(supplier) => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to submit a report');
+                return;
+              }
+              handleOpenReportModal({ supplierId: supplier.id, supplierName: supplier.name });
+            }}
           />
-        ) : view.kind === 'booking' && activeSupplier ? (
+        ) : firebaseUser && view.kind === 'booking' && activeSupplier ? (
           <BookingFlowView
             supplier={activeSupplier}
             initialPackageIndex={view.initialPackageIndex}
@@ -2491,7 +2616,7 @@ export default function App() {
             onOpenChat={() => setView({ kind: 'chat', supplierId: activeSupplier.id })}
             onSubmitBooking={(payload) => handleCreateBooking(activeSupplier, payload)}
           />
-        ) : view.kind === 'bookingDone' && activeSupplier ? (
+        ) : firebaseUser && view.kind === 'bookingDone' && activeSupplier ? (
           <BookingDoneView
             supplierName={activeSupplier.name}
             onBrowse={() => {
@@ -2503,7 +2628,7 @@ export default function App() {
               setView({ kind: 'tab' });
             }}
           />
-        ) : view.kind === 'chat' && activeSupplier ? (
+        ) : firebaseUser && view.kind === 'chat' && activeSupplier ? (
           <ChatView
             supplierName={activeSupplier.name}
             messages={activeChatMessages}
@@ -2513,7 +2638,7 @@ export default function App() {
               handleSendMessage(activeSupplier, text, imageDataUrl)
             }
           />
-        ) : view.kind === 'idSupportChat' ? (
+        ) : firebaseUser && view.kind === 'idSupportChat' ? (
           <IdSupportChatView
             idStatus={userAccount?.idStatus || 'pending'}
             idType={userAccount?.idType || 'PhilSys National ID'}
@@ -2534,7 +2659,7 @@ export default function App() {
             onOpenSupplier={(supplierId) => setView({ kind: 'profile', supplierId })}
             onToggleFavorite={handleToggleFavorite}
           />
-        ) : activeTab === 'bookings' ? (
+        ) : firebaseUser && activeTab === 'bookings' ? (
           <BookingsView
             bookings={bookings}
             reviewsByBookingId={reviewsByBookingId}
@@ -2551,7 +2676,7 @@ export default function App() {
               })
             }
           />
-        ) : activeTab === 'messages' ? (
+        ) : firebaseUser && activeTab === 'messages' ? (
           <MessagesView
             threads={chatThreads}
             unreadThreadIds={unreadChatThreadIds}
@@ -2568,7 +2693,7 @@ export default function App() {
               setView({ kind: 'idSupportChat' });
             }}
           />
-        ) : activeTab === 'notifications' ? (
+        ) : firebaseUser && activeTab === 'notifications' ? (
           <NotificationsView
             items={notifications}
             onMarkAllRead={handleMarkNotificationsRead}
@@ -2593,6 +2718,45 @@ export default function App() {
                 setSupplierPortalOpen(true);
               }
             }}
+          />
+        ) : activeTab === 'me' ? (
+          <MeView
+            isAuthenticated={Boolean(firebaseUser)}
+            userAccount={effectiveUserAccount}
+            isAdmin={isAdmin}
+            isApprovedSupplier={isApprovedSupplier}
+            isDark={isDark}
+            savedCount={favoritesSet.size}
+            bookingsCount={bookings.length}
+            canInstallApp={!pwa.isInstalled}
+            onOpenAuthModal={() => requireAuth('Sign in to manage your account')}
+            onSelectTab={(tab) => {
+              if ((tab === 'bookings' || tab === 'messages' || tab === 'notifications') && !firebaseUser) {
+                requireAuth('Sign in to view your bookings, messages, and alerts');
+                return;
+              }
+              setActiveTab(tab);
+              setView({ kind: 'tab' });
+            }}
+            onToggleTheme={() => setIsDark((d) => !d)}
+            onOpenIdReupload={() => setIdReuploadOpen(true)}
+            onOpenIdVerificationChat={() => setView({ kind: 'idSupportChat' })}
+            onOpenSupplierDashboard={() => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to access supplier portal');
+                return;
+              }
+              setView({ kind: 'supplierDashboard', previewOnly: false });
+            }}
+            onOpenAdminDashboard={() => {
+              if (!firebaseUser) {
+                requireAuth('Sign in to access admin dashboard');
+                return;
+              }
+              setView({ kind: 'adminDashboard', previewOnly: false });
+            }}
+            onInstallApp={handleTriggerInstall}
+            onSignOut={handleSignOut}
           />
         ) : (
           <ExploreView
@@ -2624,8 +2788,21 @@ export default function App() {
           activeTab={activeTab}
           isTabActive={true}
           unreadMessageCount={unreadMessageCount}
-          unreadNotificationCount={unreadNotificationCount}
           onSelectTab={(tab) => {
+            if ((tab === 'bookings' || tab === 'messages' || tab === 'notifications') && !firebaseUser) {
+              requireAuth(
+                tab === 'bookings'
+                  ? 'Sign in to view your bookings'
+                  : tab === 'messages'
+                  ? 'Sign in to view your messages'
+                  : 'Sign in to view your alerts'
+              );
+              return;
+            }
+            if (view.kind === 'tab' && activeTab === tab) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
             setActiveTab(tab);
             setView({ kind: 'tab' });
           }}

@@ -155,9 +155,9 @@
 .eh-shimmer {
   background: linear-gradient(
     90deg,
-    var(--eh-card) 0%,
-    var(--eh-line) 50%,
-    var(--eh-card) 100%
+    var(--eh-elevated) 0%,
+    var(--eh-card) 50%,
+    var(--eh-elevated) 100%
   );
   background-size: 200% 100%;
 }

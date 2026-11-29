@@ -3,6 +3,7 @@ import { Calendar, Check, ChevronDown, MapPin, Search, ShieldCheck, SlidersHoriz
 import {
   CATEGORIES,
   getLocationLabel,
+  getMaxBookingsPerDay,
   matchesCategory,
   matchesLocation,
   PENINSULA_LOCATION_GROUPS,
@@ -182,6 +183,7 @@ export function ExploreView({
   onOpenSupplierPortal,
 }: ExploreViewProps) {
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [loadedBanners, setLoadedBanners] = useState<Record<string, boolean>>({});
   const [locationSheetOpen, setLocationSheetOpen] = useState(false);
   const [returnToFilterOnClose, setReturnToFilterOnClose] = useState(false);
   const [locationSearch, setLocationSearch] = useState('');
@@ -247,7 +249,7 @@ export function ExploreView({
       }
     }
     for (const s of suppliers) {
-      const maxAllowed = s.allowsDoubleBooking ? (s.maxBookingsPerDay || 2) : 1;
+      const maxAllowed = getMaxBookingsPerDay(s);
       const count = counts.get(s.id) || 0;
       if (count >= maxAllowed) {
         blockedIds.add(s.id);
@@ -493,7 +495,7 @@ export function ExploreView({
             <span className="truncate">{getLocationLabel(filters.town)}</span>
             <ChevronDown strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
           </button>
-          {activeFilterCount > 0 ? (
+          {activeFilterCount > 0 && (
             <button
               type="button"
               onClick={handleResetAll}
@@ -501,10 +503,6 @@ export function ExploreView({
             >
               Reset ({activeFilterCount})
             </button>
-          ) : (
-            <span className="text-[11px] font-medium tracking-[0.04em] text-[var(--eh-mute)]">
-              Curated Portfolio
-            </span>
           )}
         </div>
       </div>
@@ -562,11 +560,18 @@ export function ExploreView({
               }}
               className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-[0_12px_32px_-12px_rgba(18,20,23,0.22)]"
             >
+              {!loadedBanners[banner.id] && (
+                <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
+              )}
               <img
                 src={banner.image}
                 alt={banner.title}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                onLoad={() => setLoadedBanners((prev) => ({ ...prev, [banner.id]: true }))}
+                onError={() => setLoadedBanners((prev) => ({ ...prev, [banner.id]: true }))}
+                className={`w-full h-full object-cover transition-[opacity,transform] duration-500 group-hover:scale-[1.03] ${
+                  loadedBanners[banner.id] ? 'opacity-100' : 'opacity-0'
+                }`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#090A0D]/90 via-[#090A0D]/40 to-transparent p-4 flex flex-col justify-end">
                 <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FF8EC4]">
