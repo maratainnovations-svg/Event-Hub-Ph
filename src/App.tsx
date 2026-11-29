@@ -21,6 +21,8 @@ import {
 } from 'firebase/firestore';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthGate } from './components/AuthGate';
+import { AuthModal } from './components/AuthModal';
+import { WelcomeSplash } from './components/WelcomeSplash';
 import { BookingDoneView, BookingFlowView } from './components/BookingFlowView';
 import { DEFAULT_FILTERS, ExploreView, type FilterState } from './components/ExploreView';
 import { IdReuploadSheet } from './components/IdReuploadSheet';
@@ -236,6 +238,18 @@ export default function App() {
   const [notifLastReadMs, setNotifLastReadMs] = useState<number>(0);
   const [chatReadTimes, setChatReadTimes] = useState<Record<string, number>>({});
   const [idChatLastReadMs, setIdChatLastReadMs] = useState<number>(0);
+
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return !sessionStorage.getItem('eh_welcomed');
+  });
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalReason, setAuthModalReason] = useState('Sign in to continue');
+
+  const requireAuth = (reason: string) => {
+    setAuthModalReason(reason);
+    setAuthModalOpen(true);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -1282,7 +1296,11 @@ export default function App() {
   };
 
   const handleToggleFavorite = async (supplierId: string) => {
-    if (!firebaseUser || !userAccount) return;
+    if (!firebaseUser) {
+      requireAuth('Sign in to save favorite suppliers');
+      return;
+    }
+    if (!userAccount) return;
     const next = new Set(userAccount.favorites || []);
     if (next.has(supplierId)) {
       next.delete(supplierId);
@@ -1314,7 +1332,11 @@ export default function App() {
       depositProofImage?: string;
     }
   ) => {
-    if (!firebaseUser || !userAccount) return;
+    if (!firebaseUser) {
+      requireAuth('Sign in to submit a booking request');
+      return;
+    }
+    if (!userAccount) return;
     if (!isIdVerified) {
       showToast('Please wait for ID verification before sending a booking deposit.');
       return;
@@ -1376,7 +1398,11 @@ export default function App() {
   };
 
   const handleSubmitReview = async (booking: Booking, rating: number, comment: string) => {
-    if (!firebaseUser || !userAccount) return;
+    if (!firebaseUser) {
+      requireAuth('Sign in to submit a review');
+      return;
+    }
+    if (!userAccount) return;
     if (booking.status !== 'Completed') {
       showToast('Only completed bookings can be reviewed.');
       return;
@@ -1412,7 +1438,11 @@ export default function App() {
     text: string,
     imageDataUrl?: string
   ) => {
-    if (!firebaseUser || !userAccount) return;
+    if (!firebaseUser) {
+      requireAuth('Sign in to message suppliers');
+      return;
+    }
+    if (!userAccount) return;
     const cleanText = text.slice(0, 980);
     const previewSummary = cleanText
       ? imageDataUrl
@@ -2242,9 +2272,21 @@ export default function App() {
     );
   }
 
-  // Auth / Terms / ID Verification onboarding gate
-  if (!firebaseUser || !userAccount?.termsAccepted || !userAccount?.idSubmitted) {
-    const step = !firebaseUser ? 'gate' : !userAccount?.termsAccepted ? 'terms' : 'id';
+  // Welcome splash animation on first session launch
+  if (showWelcomeSplash) {
+    return (
+      <WelcomeSplash
+        onComplete={() => {
+          sessionStorage.setItem('eh_welcomed', 'true');
+          setShowWelcomeSplash(false);
+        }}
+      />
+    );
+  }
+
+  // Auth onboarding gate (only for signed-in users who haven't accepted terms or submitted ID)
+  if (firebaseUser && (!userAccount?.termsAccepted || !userAccount?.idSubmitted)) {
+    const step = !userAccount?.termsAccepted ? 'terms' : 'id';
     return (
       <>
         <AuthGate
@@ -2288,6 +2330,20 @@ export default function App() {
       </>
     );
   }
+
+  const effectiveUserAccount: UserAccount = userAccount || {
+    uid: 'guest',
+    name: 'Guest',
+    email: '',
+    role: 'client',
+    termsAccepted: true,
+    dob: '',
+    idType: 'PhilSys National ID',
+    idNoExpiry: false,
+    idSubmitted: true,
+    idStatus: 'pending',
+    favorites: [],
+  };
 
   const isSupplierViewer = Boolean(
     !isAdmin &&
@@ -2336,9 +2392,10 @@ export default function App() {
       <TopBar
         activeTab={activeTab}
         isTabActive={view.kind === 'tab'}
-        userAccount={userAccount}
+        userAccount={effectiveUserAccount}
         isAdmin={isAdmin}
         isApprovedSupplier={isApprovedSupplier}
+        isAuthenticated={Boolean(firebaseUser)}
         isDark={isDark}
         unreadMessageCount={unreadMessageCount}
         searchQuery={exploreQuery}
@@ -2346,13 +2403,30 @@ export default function App() {
         onSearchChange={setExploreQuery}
         onOpenFilters={() => setExploreFilterOpen(true)}
         onSelectTab={(tab) => {
+          if ((tab === 'bookings' || tab === 'messages' || tab === 'notifications') && !firebaseUser) {
+            requireAuth('Sign in to view your bookings, messages, and alerts');
+            return;
+          }
           setActiveTab(tab);
           setView({ kind: 'tab' });
         }}
         onToggleTheme={() => setIsDark((d) => !d)}
-        onOpenSupplierDashboard={() => setView({ kind: 'supplierDashboard', previewOnly: false })}
-        onOpenAdminDashboard={() => setView({ kind: 'adminDashboard', previewOnly: false })}
+        onOpenSupplierDashboard={() => {
+          if (!firebaseUser) {
+            requireAuth('Sign in to access supplier portal');
+            return;
+          }
+          setView({ kind: 'supplierDashboard', previewOnly: false });
+        }}
+        onOpenAdminDashboard={() => {
+          if (!firebaseUser) {
+            requireAuth('Sign in to access admin dashboard');
+            return;
+          }
+          setView({ kind: 'adminDashboard', previewOnly: false });
+        }}
         onOpenIdReupload={() => setIdReuploadOpen(true)}
+        onOpenAuthModal={() => requireAuth('Sign in to manage your account')}
         canInstallApp={!pwa.isInstalled}
         onInstallApp={handleTriggerInstall}
         onSignOut={handleSignOut}
@@ -2389,7 +2463,7 @@ export default function App() {
             existingBookings={bookings}
             preferredDateIso={exploreFilters.eventDate || undefined}
             isIdVerified={isIdVerified}
-            idStatus={userAccount.idStatus}
+            idStatus={userAccount?.idStatus || 'pending'}
             hasOpenReport={openReportedSupplierIds.has(activeSupplier.id)}
             hidePricing={shouldHidePricing(activeSupplier)}
             onBack={() => setView({ kind: 'tab' })}
@@ -2411,7 +2485,7 @@ export default function App() {
             existingBookings={bookings}
             hidePricing={shouldHidePricing(activeSupplier)}
             isIdVerified={isIdVerified}
-            idStatus={userAccount.idStatus}
+            idStatus={userAccount?.idStatus || 'pending'}
             onCancel={() => setView({ kind: 'profile', supplierId: activeSupplier.id })}
             onOpenIdVerification={() => setView({ kind: 'idSupportChat' })}
             onOpenChat={() => setView({ kind: 'chat', supplierId: activeSupplier.id })}
@@ -2433,7 +2507,7 @@ export default function App() {
           <ChatView
             supplierName={activeSupplier.name}
             messages={activeChatMessages}
-            currentUserUid={firebaseUser.uid}
+            currentUserUid={firebaseUser?.uid || ''}
             onBack={() => setView({ kind: 'tab' })}
             onSendMessage={(text, imageDataUrl) =>
               handleSendMessage(activeSupplier, text, imageDataUrl)
@@ -2441,8 +2515,8 @@ export default function App() {
           />
         ) : view.kind === 'idSupportChat' ? (
           <IdSupportChatView
-            idStatus={userAccount.idStatus}
-            idType={userAccount.idType}
+            idStatus={userAccount?.idStatus || 'pending'}
+            idType={userAccount?.idType || 'PhilSys National ID'}
             messages={idVerificationMessages}
             onBack={() => {
               setActiveTab('messages');
@@ -2482,7 +2556,7 @@ export default function App() {
             threads={chatThreads}
             unreadThreadIds={unreadChatThreadIds}
             idSupportThread={idVerificationThread}
-            idStatus={userAccount.idStatus}
+            idStatus={userAccount?.idStatus || 'pending'}
             hasUnreadIdSupport={hasUnreadIdSupport}
             onOpenThread={(supplierId, threadId) => {
               markChatThreadRead(threadId);
@@ -2505,7 +2579,7 @@ export default function App() {
                 setView({ kind: 'tab' });
               } else if (item.target.type === 'chat') {
                 const threadId =
-                  item.target.threadId || `${firebaseUser.uid}_${item.target.supplierId}`;
+                  item.target.threadId || `${firebaseUser?.uid || ''}_${item.target.supplierId}`;
                 markChatThreadRead(threadId);
                 setView({
                   kind: 'chat',
@@ -2560,7 +2634,7 @@ export default function App() {
 
       <SupplierPortalSheet
         open={supplierPortalOpen}
-        userEmail={userAccount.email}
+        userEmail={userAccount?.email || ''}
         myApplication={myApplication}
         canSignInToApp={true}
         onClose={() => setSupplierPortalOpen(false)}
@@ -2583,7 +2657,7 @@ export default function App() {
 
       <IdReuploadSheet
         open={idReuploadOpen}
-        userAccount={userAccount}
+        userAccount={userAccount || { uid: '', name: '', email: '', role: 'client', termsAccepted: false, dob: '', idType: 'PhilSys National ID', idNoExpiry: false, idSubmitted: false, idStatus: 'pending', favorites: [], createdAt: null, updatedAt: null } as UserAccount}
         onClose={() => setIdReuploadOpen(false)}
         onSubmitId={handleSubmitId}
       />
@@ -2593,6 +2667,22 @@ export default function App() {
         isIOS={pwa.isIOS}
         isAndroid={pwa.isAndroid}
         onClose={() => setPwaGuideOpen(false)}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        reason={authModalReason}
+        authBusy={authBusy}
+        authError={authError}
+        onClose={() => setAuthModalOpen(false)}
+        onGoogleSignIn={() => {
+          setAuthModalOpen(false);
+          handleGoogleSignIn();
+        }}
+        onOpenSupplierPortal={() => {
+          setAuthModalOpen(false);
+          setSupplierPortalOpen(true);
+        }}
       />
 
       {toast && (

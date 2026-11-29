@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
+import { triggerHaptic } from '../utils/haptics';
 import type {
   AdCampaign,
   IdStatus,

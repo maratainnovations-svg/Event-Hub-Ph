@@ -137,6 +137,45 @@ export function SupplierDashboard({
   const [adSubmitting, setAdSubmitting] = useState(false);
   const [adError, setAdError] = useState('');
 
+  const handleAdSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adHeadline.trim()) {
+      setAdError('Please enter an ad headline.');
+      return;
+    }
+    if (adBudget < 100 || adBudget > 20000) {
+      setAdError('Budget must be between ₱100 and ₱20,000.');
+      return;
+    }
+    if (adCreatives.length === 0) {
+      setAdError('Please upload at least 1 JPEG creative image.');
+      return;
+    }
+    triggerHaptic(6);
+    setAdSubmitting(true);
+    setAdError('');
+    try {
+      await onCreateAd({
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        headline: adHeadline.trim(),
+        budget: adBudget,
+        paymentMethod: adPaymentMethod,
+        depositReference: adRefNo.trim() || undefined,
+        creatives: adCreatives,
+      });
+      setAdHeadline('');
+      setAdBudget(1000);
+      setAdRefNo('');
+      setAdCreatives([]);
+      setTab('ads');
+    } catch (err: any) {
+      setAdError(err?.message || 'Failed to submit ad campaign.');
+    } finally {
+      setAdSubmitting(false);
+    }
+  };
+
   // Calendar state
   const now = useMemo(() => new Date(), []);
   const minYear = now.getFullYear();

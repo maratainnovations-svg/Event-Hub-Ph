@@ -26,6 +26,7 @@ interface NavigationProps {
   userAccount: UserAccount;
   isAdmin: boolean;
   isApprovedSupplier: boolean;
+  isAuthenticated: boolean;
   isDark: boolean;
   unreadMessageCount: number;
   searchQuery?: string;
@@ -37,6 +38,7 @@ interface NavigationProps {
   onOpenSupplierDashboard: () => void;
   onOpenAdminDashboard: () => void;
   onOpenIdReupload?: () => void;
+  onOpenAuthModal?: () => void;
   canInstallApp?: boolean;
   onInstallApp?: () => void;
   onSignOut: () => void;
@@ -56,6 +58,7 @@ export function TopBar({
   userAccount,
   isAdmin,
   isApprovedSupplier,
+  isAuthenticated,
   isDark,
   searchQuery = '',
   activeFilterCount = 0,
@@ -66,6 +69,7 @@ export function TopBar({
   onOpenSupplierDashboard,
   onOpenAdminDashboard,
   onOpenIdReupload,
+  onOpenAuthModal,
   canInstallApp = false,
   onInstallApp,
   onSignOut,
@@ -155,24 +159,36 @@ export function TopBar({
           </div>
         )}
 
-        {/* Primary account menu action */}
-        <div className="relative shrink-0" ref={menuRef}>
+        {/* Primary account menu action or Sign in button */}
+        {!isAuthenticated ? (
           <button
             type="button"
             onClick={() => {
               triggerHaptic(6);
-              setMenuOpen((prev) => !prev);
+              onOpenAuthModal?.();
             }}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label="Account menu"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-2.5 text-xs font-medium text-[var(--eh-ink)] hover:opacity-85 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer shadow-sm transition-colors"
           >
-            <User strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
-            {!showMobileSearch && (
-              <span className="max-w-[96px] truncate">{userAccount.name.split(' ')[0]}</span>
-            )}
+            Sign in
           </button>
+        ) : (
+          <div className="relative shrink-0" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(6);
+                setMenuOpen((prev) => !prev);
+              }}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label="Account menu"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] px-2.5 text-xs font-medium text-[var(--eh-ink)] hover:opacity-85 active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+            >
+              <User strokeWidth={1.5} className="w-4 h-4 text-[var(--eh-icon-muted)]" />
+              {!showMobileSearch && (
+                <span className="max-w-[96px] truncate">{userAccount.name.split(' ')[0]}</span>
+              )}
+            </button>
 
           {menuOpen && (
             <div
@@ -293,7 +309,8 @@ export function TopBar({
               </div>
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </header>
   );
