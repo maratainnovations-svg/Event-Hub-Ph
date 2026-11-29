@@ -2728,7 +2728,6 @@ export default function App() {
             isDark={isDark}
             savedCount={favoritesSet.size}
             bookingsCount={bookings.length}
-            canInstallApp={!pwa.isInstalled}
             onOpenAuthModal={() => requireAuth('Sign in to manage your account')}
             onSelectTab={(tab) => {
               if ((tab === 'bookings' || tab === 'messages' || tab === 'notifications') && !firebaseUser) {
@@ -2755,7 +2754,6 @@ export default function App() {
               }
               setView({ kind: 'adminDashboard', previewOnly: false });
             }}
-            onInstallApp={handleTriggerInstall}
             onSignOut={handleSignOut}
           />
         ) : (

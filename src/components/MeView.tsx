@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Download,
   LogOut,
   MessageSquare,
   Moon,
@@ -26,7 +25,6 @@ interface MeViewProps {
   isDark: boolean;
   savedCount: number;
   bookingsCount: number;
-  canInstallApp?: boolean;
   onOpenAuthModal: () => void;
   onSelectTab: (tab: AppTab) => void;
   onToggleTheme: () => void;
@@ -34,7 +32,6 @@ interface MeViewProps {
   onOpenIdVerificationChat: () => void;
   onOpenSupplierDashboard: () => void;
   onOpenAdminDashboard: () => void;
-  onInstallApp?: () => void;
   onSignOut: () => void;
 }
 
@@ -57,7 +54,6 @@ export function MeView({
   isDark,
   savedCount,
   bookingsCount,
-  canInstallApp = false,
   onOpenAuthModal,
   onSelectTab,
   onToggleTheme,
@@ -65,7 +61,6 @@ export function MeView({
   onOpenIdVerificationChat,
   onOpenSupplierDashboard,
   onOpenAdminDashboard,
-  onInstallApp,
   onSignOut,
 }: MeViewProps) {
   const roleLabel = isAdmin
@@ -297,23 +292,6 @@ export function MeView({
           </span>
           <ChevronRight className="w-4 h-4 text-[var(--eh-mute)]" strokeWidth={1.5} />
         </button>
-
-        {canInstallApp && onInstallApp && (
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(6);
-              onInstallApp();
-            }}
-            className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-bg)]/60 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-3">
-              <Download className="w-4 h-4 text-[var(--eh-brand)]" strokeWidth={1.75} />
-              <span>Install EventHub PH</span>
-            </span>
-            <ChevronRight className="w-4 h-4 text-[var(--eh-mute)]" strokeWidth={1.5} />
-          </button>
-        )}
 
         {isAuthenticated && (
           <button

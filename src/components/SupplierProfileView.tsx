@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
+  CalendarCheck2,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -11,10 +13,17 @@ import {
   MessageSquare,
   Play,
   ShieldAlert,
+  ShieldCheck,
   Star,
   X,
 } from 'lucide-react';
-import { formatPhp, getMaxBookingsPerDay } from '../data/suppliers';
+import {
+  formatPhp,
+  getMaxBookingsPerDay,
+  getSupplierCompletedBookings,
+  getSupplierJoinedLabel,
+  SAMPLE_SUPPLIER_REVIEWS,
+} from '../data/suppliers';
 import type { Booking, IdStatus, Review, Supplier, SupplierMediaItem } from '../types';
 import { getSupplierResponseStats } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
@@ -83,6 +92,17 @@ export function SupplierProfileView({
   const galleryRef = useRef<HTMLDivElement>(null);
 
   const responseStats = useMemo(() => getSupplierResponseStats(supplier), [supplier]);
+  const joinedLabel = useMemo(() => getSupplierJoinedLabel(supplier), [supplier]);
+  const completedBookingsCount = useMemo(
+    () => getSupplierCompletedBookings(supplier, existingBookings),
+    [existingBookings, supplier]
+  );
+  const displayReviews = useMemo(() => {
+    const sample = SAMPLE_SUPPLIER_REVIEWS[supplier.id] || [];
+    if (reviews.length === 0) return sample;
+    const liveIds = new Set(reviews.map((r) => r.id));
+    return [...reviews, ...sample.filter((s) => !liveIds.has(s.id))];
+  }, [reviews, supplier.id]);
 
   const upcomingAvailability = useMemo(() => {
     const blockedSet = new Set(supplier.blockedDates || []);
@@ -377,11 +397,19 @@ export function SupplierProfileView({
               )}
             </div>
 
-            <div className="p-4 space-y-2.5">
+            <div className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <h1 className="text-2xl font-bold text-[var(--eh-ink)]">
-                  {supplier.name}
-                </h1>
+                <div className="space-y-1 min-w-0">
+                  <h1 className="text-2xl font-bold text-[var(--eh-ink)]">
+                    {supplier.name}
+                  </h1>
+                  {supplier.isActive && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--eh-ok)]/30 bg-[var(--eh-ok)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--eh-ok)]">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                      <span>Verified on EventHub PH</span>
+                    </span>
+                  )}
+                </div>
                 {!hidePricing && (
                   <span className="text-lg font-bold font-display tabular-nums text-[var(--eh-brand)] shrink-0">
                     {formatPhp(supplier.packages[0]?.price ?? 0)}
@@ -401,12 +429,33 @@ export function SupplierProfileView({
               </div>
               <p className="text-[15px] text-[var(--eh-ink)] leading-relaxed">{supplier.bio}</p>
 
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 px-2.5 py-1 text-xs text-[var(--eh-ink)]">
-                  <Clock className="w-3.5 h-3.5 text-[var(--eh-ok)]" />
-                  <span className="font-medium">{responseStats.replySpeedLabel}</span>
-                  <span className="text-[var(--eh-mute)]">· {responseStats.responseRate}% response</span>
-                </span>
+              {/* Trust & Credentials */}
+              <div className="rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/65 p-3 grid grid-cols-1 gap-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-[var(--eh-mute)]">
+                    <CalendarCheck2 className="w-3.5 h-3.5 text-[var(--eh-brand)] shrink-0" />
+                    <span>Joined EventHub PH</span>
+                  </span>
+                  <span className="font-semibold text-[var(--eh-ink)]">{joinedLabel}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-[var(--eh-mute)]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0" />
+                    <span>Completed events</span>
+                  </span>
+                  <span className="font-semibold text-[var(--eh-ink)] tabular-nums">
+                    {completedBookingsCount} {completedBookingsCount === 1 ? 'event' : 'events'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-[var(--eh-mute)]">
+                    <Clock className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0" />
+                    <span>Response</span>
+                  </span>
+                  <span className="font-semibold text-[var(--eh-ink)] text-right">
+                    {responseStats.replySpeedLabel} · {responseStats.responseRate}%
+                  </span>
+                </div>
               </div>
 
               {supplier.allowsDoubleBooking && (
@@ -603,34 +652,96 @@ export function SupplierProfileView({
             </div>
           </section>
 
-          {/* Reviews */}
-          {reviews.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Reviews</h2>
-              <div className="space-y-3">
-                {reviews.map((rev) => (
+          {/* Client Reviews (Always Visible) */}
+          <section className="space-y-3" aria-label="Client Reviews">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Client Reviews</h2>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--eh-ink)] tabular-nums">
+                <Star className="w-3.5 h-3.5 text-[var(--eh-sun)] fill-[var(--eh-sun)] shrink-0" />
+                <span>{rating.toFixed(1)}</span>
+                <span className="text-[var(--eh-mute)] font-normal">
+                  ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
+                </span>
+              </span>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/85 backdrop-blur-[16px] p-4 flex items-center justify-between gap-3 shadow-sm">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="px-3 py-2 rounded-xl bg-[var(--eh-bg)] border border-[var(--eh-line)] text-center shrink-0">
+                  <p className="text-xl font-bold font-display tabular-nums text-[var(--eh-ink)] leading-none">
+                    {rating.toFixed(1)}
+                  </p>
+                  <p className="text-[10px] text-[var(--eh-mute)] mt-1">out of 5</p>
+                </div>
+                <div className="min-w-0">
                   <div
-                    key={rev.id}
-                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-1.5 shadow-sm"
+                    className="flex items-center gap-0.5 text-[var(--eh-sun)]"
+                    aria-label={`Rated ${rating.toFixed(1)} out of 5 stars`}
                   >
-                    <div className="flex items-center gap-2 text-sm">
-                      <span
-                        className="text-[var(--eh-sun)] tracking-tight"
-                        aria-label={`${rev.rating} out of 5 stars`}
-                      >
-                        {'★'.repeat(rev.rating)}
-                        {'☆'.repeat(5 - rev.rating)}
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`w-3.5 h-3.5 ${
+                          i < Math.round(rating)
+                            ? 'fill-[var(--eh-sun)] text-[var(--eh-sun)]'
+                            : 'text-[var(--eh-line)]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs font-medium text-[var(--eh-ink)] mt-1">
+                    {reviewCount > 0
+                      ? `Based on ${reviewCount} verified ${reviewCount === 1 ? 'event' : 'events'}`
+                      : 'Verified new supplier on EventHub PH'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {displayReviews.length > 0 ? (
+              <div className="space-y-2.5">
+                {displayReviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-2 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[var(--eh-ink)] truncate">
+                        {rev.clientName}
                       </span>
-                      <span className="text-[var(--eh-mute)]">
-                        {rev.clientName} · {rev.eventDate}
+                      <span className="text-xs text-[var(--eh-mute)] shrink-0 tabular-nums">
+                        {rev.eventDate}
                       </span>
                     </div>
-                    {rev.comment && <p className="text-sm text-[var(--eh-ink)]">{rev.comment}</p>}
-                  </div>
+                    <div
+                      className="flex items-center gap-0.5"
+                      aria-label={`${rev.rating} out of 5 stars`}
+                    >
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${
+                            i < rev.rating
+                              ? 'fill-[var(--eh-sun)] text-[var(--eh-sun)]'
+                              : 'text-[var(--eh-line)]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {rev.comment && (
+                      <p className="text-sm text-[var(--eh-ink)] leading-relaxed">{rev.comment}</p>
+                    )}
+                  </article>
                 ))}
               </div>
-            </section>
-          )}
+            ) : (
+              <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 p-4 text-center">
+                <p className="text-xs text-[var(--eh-mute)] leading-relaxed">
+                  No client reviews yet. Book and complete an event with {supplier.name} to leave the first review.
+                </p>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 

@@ -58,6 +58,9 @@ export interface Supplier {
   doubleBookingNote?: string;
   responseRate?: number;
   replySpeedLabel?: string;
+  joinedLabel?: string;
+  completedBookings?: number;
+  createdAt?: unknown;
 }
 
 export interface SupplierMediaItem {

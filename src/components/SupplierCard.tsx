@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Star } from 'lucide-react';
+import { Heart, MapPin, Star } from 'lucide-react';
 import { formatPhp } from '../data/suppliers';
 import type { Supplier } from '../types';
 import { triggerHaptic } from '../utils/haptics';
@@ -31,6 +31,8 @@ interface SupplierCardProps {
   rating: number;
   reviewCount: number;
   hidePricing?: boolean;
+  distanceLabel?: string;
+  isNearbyVenue?: boolean;
   onOpen: (supplierId: string) => void;
   onToggleSave: (supplierId: string) => void;
 }
@@ -41,6 +43,8 @@ export function SupplierCard({
   rating,
   reviewCount,
   hidePricing = false,
+  distanceLabel,
+  isNearbyVenue = false,
   onOpen,
   onToggleSave,
 }: SupplierCardProps) {
@@ -145,6 +149,17 @@ export function SupplierCard({
           <p className="text-xs text-[var(--eh-mute)] line-clamp-1">
             {supplier.categories} · {supplier.city}
           </p>
+          {distanceLabel && (
+            <p className="inline-flex items-center gap-1 text-xs font-medium text-[var(--eh-ink)]/80 pt-0.5 max-w-full">
+              <MapPin
+                strokeWidth={1.6}
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isNearbyVenue ? 'text-[var(--eh-accent)]' : 'text-[var(--eh-icon-muted)]'
+                }`}
+              />
+              <span className="truncate tabular-nums">{distanceLabel}</span>
+            </p>
+          )}
         </div>
 
         <div className="pt-2.5 border-t border-[var(--eh-line)] flex items-center justify-between gap-2">

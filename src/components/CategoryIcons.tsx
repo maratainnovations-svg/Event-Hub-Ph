@@ -138,16 +138,15 @@ export function VideoCategoryIcon(props: IconProps) {
   );
 }
 
-/** Photoman — viewfinder framing a roving photographer portrait */
+/** Photoman — stacked photo gallery line icon */
 export function PhotomanCategoryIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
-      <path d="M4.25 8V6A1.75 1.75 0 0 1 6 4.25h2" />
-      <path d="M16 4.25h2A1.75 1.75 0 0 1 19.75 6v2" />
-      <path d="M19.75 16v2A1.75 1.75 0 0 1 18 19.75h-2" />
-      <path d="M8 19.75H6A1.75 1.75 0 0 1 4.25 18v-2" />
-      <circle cx="12" cy="10.1" r="2.25" />
-      <path d="M8.5 16.25a3.5 3.5 0 0 1 7 0" />
+      <rect x="3.5" y="6.75" width="13.75" height="13.75" rx="2.25" />
+      <path d="M7.25 6.75v-1A2.25 2.25 0 0 1 9.5 3.5h8.75A2.25 2.25 0 0 1 20.5 5.75V14.5a2.25 2.25 0 0 1-2.25 2.25h-1" />
+      <circle cx="7.75" cy="11.25" r="1.35" />
+      <path d="m4.25 18.25 3.6-3.6a1.1 1.1 0 0 1 1.55 0l2.35 2.35" />
+      <path d="m11 16.25 1.65-1.65a1.1 1.1 0 0 1 1.55 0l3 3" />
     </BaseIcon>
   );
 }

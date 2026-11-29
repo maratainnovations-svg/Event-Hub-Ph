@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   getLocationLabel,
   getMaxBookingsPerDay,
+  getMockVenueDistance,
   matchesCategory,
   matchesLocation,
   PENINSULA_LOCATION_GROUPS,
@@ -653,6 +654,7 @@ export function ExploreView({
         <div className="grid grid-cols-1 gap-4">
           {filteredSuppliers.map((supplier) => {
             const stats = getRatingStats(supplier);
+            const distance = getMockVenueDistance(supplier, filters.town);
             return (
               <SupplierCard
                 key={supplier.id}
@@ -661,6 +663,8 @@ export function ExploreView({
                 rating={stats.rating}
                 reviewCount={stats.reviewCount}
                 hidePricing={shouldHidePricing?.(supplier)}
+                distanceLabel={distance.label}
+                isNearbyVenue={distance.isNearby}
                 onOpen={onOpenSupplier}
                 onToggleSave={onToggleFavorite}
               />
