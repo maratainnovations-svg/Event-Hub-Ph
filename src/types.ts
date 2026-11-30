@@ -27,15 +27,39 @@ export interface UserAccount {
   idImagePreview?: string;
   idSubmitted: boolean;
   idStatus: IdStatus;
+  selfieSubmitted?: boolean;
+  selfieStatus?: IdStatus;
+  selfieDataUrl?: string;
+  selfieStoragePath?: string;
+  adminReviewNote?: string;
   favorites: string[];
   createdAt?: unknown;
   updatedAt?: unknown;
 }
 
+export type EventCategory = 'Weddings' | 'Birthdays' | 'Debut' | 'Baptism';
+
+export interface PackageAddon {
+  name: string;
+  price: number;
+}
+
 export interface SupplierPackage {
+  id?: string;
+  supplierId?: string;
+  ownerUid?: string;
   name: string;
   price: number;
   description: string;
+  eventCategory?: EventCategory;
+  inclusions?: string[];
+  duration?: string;
+  packageImages?: string[];
+  addons?: PackageAddon[];
+  customQuoteEnabled?: boolean;
+  isActive?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface Supplier {
@@ -60,7 +84,13 @@ export interface Supplier {
   replySpeedLabel?: string;
   joinedLabel?: string;
   completedBookings?: number;
+  businessLogo?: string;
+  coverPhoto?: string;
+  businessCategories?: EventCategory[];
+  satisfactionPercentage?: number | null;
+  isFeatured?: boolean;
   createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface SupplierMediaItem {
@@ -68,8 +98,20 @@ export interface SupplierMediaItem {
   supplierId: string;
   packageIndex: number;
   mediaType: 'image' | 'video';
+  kind?: 'recentWork' | 'portfolio';
+  mimeType?: 'image/jpeg';
   dataUrl: string;
+  thumbnailUrl?: string;
+  storagePath?: string;
+  thumbnailStoragePath?: string;
+  fileSizeBytes?: number;
+  slot?: number;
+  contentHash?: string;
+  createdAtMs?: number;
   label?: string;
+  eventCategory?: EventCategory;
+  displayOrder?: number;
+  imageDescription?: string;
   uploaderUid: string;
   createdAt?: unknown;
 }
@@ -82,8 +124,12 @@ export interface Booking {
   supplierName: string;
   supplierOwnerUid: string;
   packageIndex: number;
+  packageId?: string;
   packageName: string;
   packagePrice: number;
+  packageDuration?: string;
+  packageInclusions?: string[];
+  selectedEventCategory?: EventCategory;
   depositAmount: number;
   paymentMethod: PaymentMethod;
   depositReference?: string;
@@ -146,6 +192,8 @@ export interface SupplierApplication {
   city: string;
   email: string;
   phone: string;
+  businessLogo?: string;
+  coverPhoto?: string;
   status: ApplicationStatus;
   submittedLabel?: string;
   createdAt?: unknown;
@@ -222,7 +270,7 @@ export type ActiveView =
   | { kind: 'profile'; supplierId: string }
   | { kind: 'booking'; supplierId: string; initialPackageIndex?: number; initialEventDate?: string }
   | { kind: 'bookingDone'; supplierId: string }
-  | { kind: 'chat'; supplierId: string; threadId?: string }
+  | { kind: 'chat'; supplierId: string; threadId?: string; initialDraft?: string }
   | { kind: 'idSupportChat' }
   | { kind: 'supplierDashboard'; previewOnly: boolean }
   | { kind: 'adminDashboard'; previewOnly: boolean };

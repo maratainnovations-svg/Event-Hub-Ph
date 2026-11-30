@@ -475,6 +475,30 @@ export function AdminDashboard({
                         <br />
                         {app.phone}
                       </p>
+                      {(app.businessLogo || app.coverPhoto) && (
+                        <div className="pt-2 space-y-2">
+                          <div className="flex items-center gap-2.5">
+                            {app.businessLogo && (
+                              <div className="w-12 h-12 rounded-xl border border-[var(--eh-line)] bg-white dark:bg-[var(--eh-elevated)] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                                <img
+                                  src={app.businessLogo}
+                                  alt={`${app.businessName} logo`}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            )}
+                            {app.coverPhoto && (
+                              <div className="flex-1 aspect-[16/9] max-h-24 rounded-xl overflow-hidden border border-[var(--eh-line)] bg-[var(--eh-elevated)]">
+                                <img
+                                  src={app.coverPhoto}
+                                  alt={`${app.businessName} cover`}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                       <p className="text-xs text-[var(--eh-mute)]">
                         Submitted {app.submittedLabel || 'recently'}
                       </p>

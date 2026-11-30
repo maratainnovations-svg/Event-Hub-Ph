@@ -121,6 +121,38 @@
           "type": "string",
           "maxLength": 300
         },
+        "businessLogo": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "coverPhoto": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "businessCategories": {
+          "type": "array",
+          "description": "Event categories offered (Weddings, Birthdays, Debut, Baptism)"
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "joinedLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completedBookings": {
+          "type": "number"
+        },
+        "allowsDoubleBooking": {
+          "type": "boolean"
+        },
+        "maxBookingsPerDay": {
+          "type": "number"
+        },
+        "doubleBookingNote": {
+          "type": "string",
+          "maxLength": 200
+        },
         "ownerUid": {
           "type": "string",
           "minLength": 1,
@@ -152,7 +184,7 @@
     },
     "SupplierMedia": {
       "title": "SupplierMedia",
-      "description": "Package portfolio media uploaded by an approved supplier or admin.",
+      "description": "Package portfolio media and Recent Works JPEG showcase photos uploaded by an approved supplier or admin.",
       "type": "object",
       "properties": {
         "supplierId": {
@@ -168,14 +200,59 @@
           "type": "string",
           "enum": ["image", "video"]
         },
+        "kind": {
+          "type": "string",
+          "enum": ["recentWork", "portfolio"]
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg"]
+        },
         "dataUrl": {
           "type": "string",
           "minLength": 10,
-          "maxLength": 450000
+          "maxLength": 680000
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 120000
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "thumbnailStoragePath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "slot": {
+          "type": "integer"
+        },
+        "contentHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAtMs": {
+          "type": "number"
         },
         "label": {
           "type": "string",
           "maxLength": 120
+        },
+        "eventCategory": {
+          "type": "string",
+          "enum": ["Weddings", "Birthdays", "Debut", "Baptism"]
+        },
+        "displayOrder": {
+          "type": "number"
+        },
+        "imageDescription": {
+          "type": "string",
+          "maxLength": 200
         },
         "uploaderUid": {
           "type": "string",
@@ -191,6 +268,74 @@
         }
       },
       "required": ["supplierId", "packageIndex", "mediaType", "dataUrl", "uploaderUid", "isPublic", "createdAt"]
+    },
+    "SupplierPackage": {
+      "title": "SupplierPackage",
+      "description": "Event-specific supplier service package with inclusions, optional add-ons, and custom quote toggle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "supplierId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "eventCategory": {
+          "type": "string",
+          "enum": ["Weddings", "Birthdays", "Debut", "Baptism"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "inclusions": {
+          "type": "array"
+        },
+        "addons": {
+          "type": "array"
+        },
+        "packageImages": {
+          "type": "array"
+        },
+        "customQuoteEnabled": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "supplierId", "ownerUid", "name", "eventCategory", "price", "description", "isActive", "createdAt", "updatedAt"]
     },
     "Booking": {
       "title": "Booking",
@@ -226,6 +371,10 @@
         "packageIndex": {
           "type": "number"
         },
+        "packageId": {
+          "type": "string",
+          "maxLength": 128
+        },
         "packageName": {
           "type": "string",
           "minLength": 1,
@@ -233,6 +382,17 @@
         },
         "packagePrice": {
           "type": "number"
+        },
+        "packageDuration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "packageInclusions": {
+          "type": "array"
+        },
+        "selectedEventCategory": {
+          "type": "string",
+          "enum": ["Weddings", "Birthdays", "Debut", "Baptism"]
         },
         "depositAmount": {
           "type": "number"
@@ -463,6 +623,16 @@
           "minLength": 7,
           "maxLength": 32
         },
+        "businessLogo": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 450000
+        },
+        "coverPhoto": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 450000
+        },
         "status": {
           "type": "string",
           "enum": ["Pending", "Approved", "Rejected"]
@@ -476,7 +646,7 @@
           "format": "date-time"
         }
       },
-      "required": ["applicantUid", "businessName", "category", "city", "email", "phone", "status", "createdAt", "updatedAt"]
+      "required": ["applicantUid", "businessName", "category", "city", "email", "phone", "businessLogo", "coverPhoto", "status", "createdAt", "updatedAt"]
     },
     "PlatformSetting": {
       "title": "PlatformSetting",
@@ -755,7 +925,11 @@
     },
     "/supplierMedia/{mediaId}": {
       "schema": { "$ref": "#/entities/SupplierMedia" },
-      "description": "Portfolio photos and clips attached to supplier packages."
+      "description": "Portfolio photos and clips attached to supplier packages and event categories."
+    },
+    "/supplierPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/SupplierPackage" },
+      "description": "Unlimited event-specific service packages managed by verified suppliers."
     },
     "/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/Booking" },

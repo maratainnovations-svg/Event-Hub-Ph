@@ -4,9 +4,10 @@ import { ID_TYPES } from '../data/suppliers';
 import type { UserAccount } from '../types';
 import { compressImageFile } from '../utils/imageCompress';
 import { BrandLogo } from './BrandLogo';
+import { LiveSelfieCaptureModal } from './LiveSelfieCaptureModal';
 
 interface AuthGateProps {
-  step: 'gate' | 'terms' | 'id';
+  step: 'gate' | 'terms' | 'id' | 'selfie';
   userAccount: UserAccount | null;
   authError: string;
   authBusy: boolean;
@@ -21,6 +22,7 @@ interface AuthGateProps {
     idFileName: string;
     idImagePreview: string;
   }) => Promise<void>;
+  onSubmitSelfie: (payload: { selfieDataUrl: string; selfieFileName: string }) => Promise<void>;
   onSignOut: () => Promise<void>;
   onOpenSupplierPortal: () => void;
 }
@@ -69,6 +71,7 @@ export function AuthGate({
   onGoogleSignIn,
   onAcceptTerms,
   onSubmitId,
+  onSubmitSelfie,
   onSignOut,
   onOpenSupplierPortal,
 }: AuthGateProps) {
@@ -461,6 +464,12 @@ export function AuthGate({
           </div>
         )}
       </main>
+
+      <LiveSelfieCaptureModal
+        open={step === 'selfie'}
+        onCapture={onSubmitSelfie}
+        onSignOut={onSignOut}
+      />
 
       <div className="h-6" />
     </div>

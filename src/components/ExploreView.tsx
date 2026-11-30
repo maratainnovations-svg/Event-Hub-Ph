@@ -1,26 +1,59 @@
-import { useMemo, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, MapPin, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  Award,
+  Calendar,
+  Check,
+  ChevronDown,
+  Clock,
+  Flame,
+  MapPin,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import {
   CATEGORIES,
+  computeRecommendedScore,
+  EVENT_CATEGORIES,
   getLocationLabel,
   getMaxBookingsPerDay,
-  getMockVenueDistance,
+  getSatisfactionStats,
+  getSupplierCompletedBookings,
+  getSupplierEventCategories,
   matchesCategory,
   matchesLocation,
   PENINSULA_LOCATION_GROUPS,
 } from '../data/suppliers';
-import type { AdCampaign, Booking, Supplier } from '../types';
+import type {
+  AdCampaign,
+  Booking,
+  EventCategory,
+  Review,
+  Supplier,
+  SupplierMediaItem,
+} from '../types';
+import { getSupplierResponseStats, toTimestampMillis } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
 import { AllCategoryIcon, CATEGORY_ICON_MAP } from './CategoryIcons';
+import { HeroCarousel, type HeroCarouselSlide } from './HeroCarousel';
 import { SpringSheet } from './SpringSheet';
 import { SupplierCard } from './SupplierCard';
 
-export type PriceRangeKey = 'all' | 'under10k' | '10k-25k' | '25k-50k' | '50k-100k' | '100k+';
-export type SortOption = 'recommended' | 'price_asc' | 'price_desc' | 'rating_desc' | 'reviews_desc';
+export type SortOption =
+  | 'recommended'
+  | 'rating_desc'
+  | 'reviews_desc'
+  | 'most_booked'
+  | 'featured'
+  | 'recently_added';
 
 export interface FilterState {
   town: string;
-  priceRange: PriceRangeKey;
+  eventCategory: EventCategory | 'All';
   minRating: number;
   eventDate: string;
   sortBy: SortOption;
@@ -29,38 +62,66 @@ export interface FilterState {
 
 export const DEFAULT_FILTERS: FilterState = {
   town: 'All',
-  priceRange: 'all',
+  eventCategory: 'All',
   minRating: 0,
   eventDate: '',
   sortBy: 'recommended',
   verifiedOnly: false,
 };
 
-const PRICE_RANGE_OPTIONS: readonly { value: PriceRangeKey; label: string; shortLabel: string }[] = [
-  { value: 'all', label: 'Any budget', shortLabel: 'Any' },
-  { value: 'under10k', label: 'Under ₱10,000', shortLabel: 'Under ₱10k' },
-  { value: '10k-25k', label: '₱10,000 – ₱25,000', shortLabel: '₱10k–₱25k' },
-  { value: '25k-50k', label: '₱25,000 – ₱50,000', shortLabel: '₱25k–₱50k' },
-  { value: '50k-100k', label: '₱50,000 – ₱100,000', shortLabel: '₱50k–₱100k' },
-  { value: '100k+', label: '₱100,000 and up', shortLabel: '₱100k+' },
+const SORT_OPTIONS: readonly { value: SortOption; label: string }[] = [
+  { value: 'recommended', label: 'Recommended (best match)' },
+  { value: 'rating_desc', label: 'Top rated' },
+  { value: 'most_booked', label: 'Most booked' },
+  { value: 'featured', label: 'Featured partners' },
+  { value: 'recently_added', label: 'Recently added' },
+  { value: 'reviews_desc', label: 'Most verified reviews' },
 ];
 
-const SORT_OPTIONS: readonly { value: SortOption; label: string }[] = [
-  { value: 'recommended', label: 'Fair rotation (default)' },
-  { value: 'price_asc', label: 'Lowest starting price' },
-  { value: 'price_desc', label: 'Highest starting price' },
-  { value: 'rating_desc', label: 'Highest rated' },
-  { value: 'reviews_desc', label: 'Most reviewed' },
+const EVENT_CATEGORY_META: readonly {
+  category: EventCategory;
+  subtitle: string;
+  gradient: string;
+}[] = [
+  {
+    category: 'Weddings',
+    subtitle: 'Ceremony, gown & reception teams',
+    gradient: 'from-rose-500/15 to-pink-500/5 border-rose-500/25',
+  },
+  {
+    category: 'Birthdays',
+    subtitle: 'Milestone parties & kids celebrations',
+    gradient: 'from-amber-500/15 to-orange-500/5 border-amber-500/25',
+  },
+  {
+    category: 'Debut',
+    subtitle: '18th gala styling, gowns & hosts',
+    gradient: 'from-fuchsia-500/15 to-purple-500/5 border-fuchsia-500/25',
+  },
+  {
+    category: 'Baptism',
+    subtitle: 'Intimate feasts, cakes & photo',
+    gradient: 'from-sky-500/15 to-cyan-500/5 border-sky-500/25',
+  },
+];
+
+const QUICK_LOCATION_HUBS: readonly { value: string; label: string; region: string }[] = [
+  { value: 'Zamboanga City', label: 'Zamboanga City', region: 'Regional Hub' },
+  { value: 'Dipolog', label: 'Dipolog City', region: 'Zamboanga del Norte' },
+  { value: 'Dapitan', label: 'Dapitan City', region: 'Zamboanga del Norte' },
+  { value: 'Pagadian', label: 'Pagadian City', region: 'Zamboanga del Sur' },
+  { value: 'Ipil', label: 'Ipil', region: 'Zamboanga Sibugay' },
+  { value: 'Isabela City', label: 'Isabela City', region: 'Basilan' },
 ];
 
 interface ExploreViewProps {
   suppliers: Supplier[];
   existingBookings?: Booking[];
+  reviewsBySupplier?: Record<string, Review[]>;
+  mediaItems?: SupplierMediaItem[];
   categories: readonly string[];
   favorites: Set<string>;
   ads: AdCampaign[];
-  isSupplierViewer?: boolean;
-  shouldHidePricing?: (supplier: Supplier) => boolean;
   query: string;
   onQueryChange: (q: string) => void;
   filterOpen: boolean;
@@ -97,51 +158,85 @@ const SHORT_CATEGORY_LABELS: Record<string, string> = {
 const SPOTLIGHT_BANNERS = [
   {
     id: 'deposit-safe',
-    kicker: '5% Date-Lock Deposit',
-    title: 'Reserve venues & teams across Zamboanga with full decline protection',
+    kicker: 'Curated Zamboanga Peninsula',
+    title: 'Discover vetted event suppliers by portfolio, quality & verified client satisfaction',
     actionLabel: 'Explore Venues',
     categoryTarget: 'Venues',
-    townTarget: 'All',
     image: '/src/assets/images/supplier_dipolog_resort_1795796659780.jpg',
   },
   {
     id: 'feast-menus',
     kicker: 'December 2026 Peak Dates',
-    title: 'Book Zamboangueño caterers & reception teams before slots fill up',
+    title: 'Reserve Zamboangueño caterers & reception teams with 5% date-lock protection',
     actionLabel: 'Browse Caterers',
     categoryTarget: 'Caterers',
-    townTarget: 'All',
     image: '/src/assets/images/supplier_mesa_lola_1795796660086.jpg',
   },
   {
     id: 'florals-styling',
-    kicker: 'Zamboanga Peninsula Verified',
-    title: 'Tropical florists, ceremony styling & bridal glam from City to Basilan',
+    kicker: 'Trusted Local Craftsmanship',
+    title: 'Tropical florists, ceremony styling & bridal glam across Region IX',
     actionLabel: 'View Florists',
     categoryTarget: 'Florists & Styling',
-    townTarget: 'All',
     image: '/src/assets/images/supplier_petal_palma_1795796661140.jpg',
   },
+  {
+    id: 'bridal-glam',
+    kicker: 'Bridal & Debut Beauty',
+    title: 'Humid-proof airbrush hair & makeup artists for weddings and debuts',
+    actionLabel: 'Explore Hair & Makeup',
+    categoryTarget: 'Hair & Makeup',
+    image: '/src/assets/images/supplier_glow_mara_1795796660767.jpg',
+  },
+  {
+    id: 'full-planning',
+    kicker: 'Stress-Free Coordination',
+    title: 'End-to-end event planners from Zamboanga City to Dipolog & Pagadian',
+    actionLabel: 'Browse Planners',
+    categoryTarget: 'Planners',
+    image: '/src/assets/images/supplier_vinta_events_1795796659044.jpg',
+  },
+  {
+    id: 'photo-story',
+    kicker: 'Timeless Visuals',
+    title: 'Documentary photographers & same-day edit cinema teams you can trust',
+    actionLabel: 'Browse Photo & Video',
+    categoryTarget: 'Photo & Video',
+    image: '/src/assets/images/supplier_salamat_lens_1795796658051.jpg',
+  },
+  {
+    id: 'stage-audio',
+    kicker: 'Concert-Grade Production',
+    title: 'Line-array sound systems, warm mood uplights & LED walls for receptions',
+    actionLabel: 'View Lights & Sounds',
+    categoryTarget: 'Lights and Sounds',
+    image: '/src/assets/images/supplier_vinta_events_1795796659044.jpg',
+  },
+  {
+    id: 'custom-cakes',
+    kicker: 'Artisan Sweet Tables',
+    title: 'Multi-tier wedding cakes, baptism dessert bars & sculpted fondant centerpieces',
+    actionLabel: 'Explore Cakes & Sweets',
+    categoryTarget: 'Cakes & Sweets',
+    image: '/src/assets/images/supplier_mesa_lola_1795796660086.jpg',
+  },
+  {
+    id: 'couture-gowns',
+    kicker: 'Bridal & Entourage Couture',
+    title: 'Custom-fitted wedding gowns, debutante ballgowns & Barong Tagalog sets',
+    actionLabel: 'Browse Gowns',
+    categoryTarget: 'Gowns',
+    image: '/src/assets/images/supplier_glow_mara_1795796660767.jpg',
+  },
+  {
+    id: 'booth-fun',
+    kicker: 'Instant Event Keepsakes',
+    title: 'Mirror booths, 360 spin cams & roaming photoman stations for every celebration',
+    actionLabel: 'Explore Photobooths',
+    categoryTarget: 'Photobooth',
+    image: '/src/assets/images/supplier_salamat_lens_1795796658051.jpg',
+  },
 ];
-
-function matchesPriceRange(supplier: Supplier, range: PriceRangeKey): boolean {
-  if (range === 'all') return true;
-  if (!supplier.packages.length) return false;
-  switch (range) {
-    case 'under10k':
-      return supplier.packages.some((p) => p.price < 10000);
-    case '10k-25k':
-      return supplier.packages.some((p) => p.price >= 10000 && p.price <= 25000);
-    case '25k-50k':
-      return supplier.packages.some((p) => p.price >= 25000 && p.price <= 50000);
-    case '50k-100k':
-      return supplier.packages.some((p) => p.price >= 50000 && p.price <= 100000);
-    case '100k+':
-      return supplier.packages.some((p) => p.price >= 100000);
-    default:
-      return true;
-  }
-}
 
 function formatEventDateDisplay(isoDate: string): string {
   const parts = isoDate.split('-').map(Number);
@@ -165,11 +260,11 @@ function getTodayIso(): string {
 export function ExploreView({
   suppliers,
   existingBookings = [],
+  reviewsBySupplier = {},
+  mediaItems = [],
   categories,
   favorites,
   ads,
-  isSupplierViewer = false,
-  shouldHidePricing,
   query,
   onQueryChange,
   filterOpen,
@@ -183,21 +278,64 @@ export function ExploreView({
   onToggleFavorite,
   onOpenSupplierPortal,
 }: ExploreViewProps) {
-  const [spotlightIndex, setSpotlightIndex] = useState(0);
-  const [loadedBanners, setLoadedBanners] = useState<Record<string, boolean>>({});
   const [locationSheetOpen, setLocationSheetOpen] = useState(false);
   const [returnToFilterOnClose, setReturnToFilterOnClose] = useState(false);
   const [locationSearch, setLocationSearch] = useState('');
   const [locationGroupTab, setLocationGroupTab] = useState<'all' | 'cities' | 'zdn' | 'zds' | 'zsib'>('all');
-  const carouselRef = useRef<HTMLDivElement>(null);
   const todayIso = useMemo(() => getTodayIso(), []);
+
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('eh_recent_searches');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.slice(0, 5);
+      }
+    } catch {}
+    return [];
+  });
+
+  const handleAddRecentSearch = (searchTerm: string) => {
+    const trimmed = searchTerm.trim();
+    if (!trimmed || trimmed.length < 2) return;
+    setRecentSearches((prev) => {
+      const filtered = prev.filter((s) => s.toLowerCase() !== trimmed.toLowerCase());
+      const next = [trimmed, ...filtered].slice(0, 5);
+      try {
+        localStorage.setItem('eh_recent_searches', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleRemoveRecentSearch = (e: React.MouseEvent, searchTerm: string) => {
+    e.stopPropagation();
+    triggerHaptic(4);
+    setRecentSearches((prev) => {
+      const next = prev.filter((s) => s !== searchTerm);
+      try {
+        localStorage.setItem('eh_recent_searches', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const approvedAds = useMemo(
     () => ads.filter((a) => a.status === 'Approved' || a.status === 'Active'),
     [ads]
   );
-  const combinedBanners = useMemo(() => {
-    const adBanners = approvedAds.map((ad) => ({
+
+  const promotedSupplierIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const ad of approvedAds) set.add(ad.supplierId);
+    for (const s of suppliers) {
+      if (s.isFeatured) set.add(s.id);
+    }
+    return set;
+  }, [approvedAds, suppliers]);
+
+  const heroSlides = useMemo<HeroCarouselSlide[]>(() => {
+    const adSlides: HeroCarouselSlide[] = approvedAds.map((ad) => ({
       id: ad.id,
       kicker: 'Sponsored Partner',
       title: ad.headline,
@@ -205,22 +343,36 @@ export function ExploreView({
       supplierId: ad.supplierId,
       image: ad.creatives[0] || SPOTLIGHT_BANNERS[0].image,
     }));
-    return [...adBanners, ...SPOTLIGHT_BANNERS];
-  }, [approvedAds]);
+    const adSupplierIds = new Set(approvedAds.map((a) => a.supplierId));
+    const featuredSlides: HeroCarouselSlide[] = suppliers
+      .filter((s) => s.isFeatured && !adSupplierIds.has(s.id) && (s.coverPhoto || s.imageUrl))
+      .slice(0, 4)
+      .map((s) => ({
+        id: `feat-slide-${s.id}`,
+        kicker: `Featured Partner · ${s.city}`,
+        title: `${s.name} — ${s.categories}`,
+        actionLabel: 'View Portfolio',
+        supplierId: s.id,
+        image: s.coverPhoto || s.imageUrl || SPOTLIGHT_BANNERS[0].image,
+      }));
+    return [...adSlides, ...featuredSlides, ...SPOTLIGHT_BANNERS].slice(0, 10);
+  }, [approvedAds, suppliers]);
 
-  const effectivePriceRange = isSupplierViewer ? 'all' : filters.priceRange;
-  const effectiveSortBy =
-    isSupplierViewer && (filters.sortBy === 'price_asc' || filters.sortBy === 'price_desc')
-      ? 'recommended'
-      : filters.sortBy;
+  const mediaCountBySupplier = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of mediaItems) {
+      counts.set(m.supplierId, (counts.get(m.supplierId) || 0) + 1);
+    }
+    return counts;
+  }, [mediaItems]);
 
   const activeFilterCount =
     (category !== 'All' ? 1 : 0) +
+    (filters.eventCategory !== 'All' ? 1 : 0) +
     (filters.town !== 'All' ? 1 : 0) +
-    (effectivePriceRange !== 'all' ? 1 : 0) +
     (filters.minRating > 0 ? 1 : 0) +
     (filters.eventDate ? 1 : 0) +
-    (effectiveSortBy !== 'recommended' ? 1 : 0) +
+    (filters.sortBy !== 'recommended' ? 1 : 0) +
     (filters.verifiedOnly ? 1 : 0);
 
   const selectedDateParts = useMemo(() => {
@@ -260,15 +412,21 @@ export function ExploreView({
   }, [existingBookings, selectedDateParts, suppliers]);
 
   const normalizedQuery = query.trim().toLowerCase();
+  const isDiscoveryHome = normalizedQuery.length === 0 && activeFilterCount === 0;
+
   const filteredSuppliers = useMemo(() => {
     const matched = suppliers.filter((s) => {
       const stats = getRatingStats(s);
       const catOk = matchesCategory(s.categories, category);
+      const eventCatOk =
+        filters.eventCategory === 'All' ||
+        getSupplierEventCategories(s).includes(filters.eventCategory);
       const qOk =
         !normalizedQuery ||
-        `${s.name} ${s.categories} ${s.city}`.toLowerCase().includes(normalizedQuery);
+        `${s.name} ${s.categories} ${s.city} ${getSupplierEventCategories(s).join(' ')}`
+          .toLowerCase()
+          .includes(normalizedQuery);
       const townOk = matchesLocation(s.city, filters.town);
-      const priceOk = matchesPriceRange(s, effectivePriceRange);
       const rateOk = stats.rating >= filters.minRating;
       const verifiedOk = !filters.verifiedOnly || s.isActive;
 
@@ -283,46 +441,151 @@ export function ExploreView({
         dateOk = !blockedExplicit && !legacyBlocked && !bookedActive;
       }
 
-      return catOk && qOk && townOk && priceOk && rateOk && verifiedOk && dateOk;
+      return catOk && eventCatOk && qOk && townOk && rateOk && verifiedOk && dateOk;
     });
-
-    if (effectiveSortBy === 'recommended') return matched;
-
-    const getMinPrice = (s: Supplier) =>
-      s.packages.length ? Math.min(...s.packages.map((p) => p.price)) : Number.MAX_SAFE_INTEGER;
 
     return [...matched].sort((a, b) => {
       const statsA = getRatingStats(a);
       const statsB = getRatingStats(b);
-      switch (effectiveSortBy) {
-        case 'price_asc':
-          return getMinPrice(a) - getMinPrice(b);
-        case 'price_desc':
-          return getMinPrice(b) - getMinPrice(a);
-        case 'rating_desc':
-          return statsB.rating - statsA.rating || statsB.reviewCount - statsA.reviewCount;
+      const bookedA = getSupplierCompletedBookings(a, existingBookings);
+      const bookedB = getSupplierCompletedBookings(b, existingBookings);
+
+      switch (filters.sortBy) {
+        case 'rating_desc': {
+          const satA = getSatisfactionStats(statsA.rating, statsA.reviewCount, reviewsBySupplier[a.id] || [], a.ownerUid === 'system');
+          const satB = getSatisfactionStats(statsB.rating, statsB.reviewCount, reviewsBySupplier[b.id] || [], b.ownerUid === 'system');
+          return (
+            statsB.rating - statsA.rating ||
+            (satB.percentage ?? 0) - (satA.percentage ?? 0) ||
+            statsB.reviewCount - statsA.reviewCount
+          );
+        }
         case 'reviews_desc':
           return statsB.reviewCount - statsA.reviewCount || statsB.rating - statsA.rating;
-        default:
-          return 0;
+        case 'most_booked':
+          return bookedB - bookedA || statsB.rating - statsA.rating;
+        case 'featured': {
+          const featA = promotedSupplierIds.has(a.id) ? 1 : 0;
+          const featB = promotedSupplierIds.has(b.id) ? 1 : 0;
+          return featB - featA || statsB.rating - statsA.rating;
+        }
+        case 'recently_added': {
+          const msA = toTimestampMillis(a.createdAt);
+          const msB = toTimestampMillis(b.createdAt);
+          if (msA !== msB) return msB - msA;
+          return statsA.reviewCount - statsB.reviewCount;
+        }
+        case 'recommended':
+        default: {
+          const respA = getSupplierResponseStats(a).responseRate;
+          const respB = getSupplierResponseStats(b).responseRate;
+          const scoreA = computeRecommendedScore(a, statsA, {
+            selectedCategory: category,
+            selectedEventCategory: filters.eventCategory,
+            selectedTown: filters.town,
+            mediaCount: mediaCountBySupplier.get(a.id) || 0,
+            completedBookings: bookedA,
+            responseRate: respA,
+          });
+          const scoreB = computeRecommendedScore(b, statsB, {
+            selectedCategory: category,
+            selectedEventCategory: filters.eventCategory,
+            selectedTown: filters.town,
+            mediaCount: mediaCountBySupplier.get(b.id) || 0,
+            completedBookings: bookedB,
+            responseRate: respB,
+          });
+          return scoreB - scoreA;
+        }
       }
     });
   }, [
     suppliers,
     getRatingStats,
     category,
-    normalizedQuery,
+    filters.eventCategory,
     filters.town,
     filters.minRating,
     filters.verifiedOnly,
-    effectivePriceRange,
-    effectiveSortBy,
+    filters.sortBy,
+    normalizedQuery,
     selectedDateParts,
     unavailableSupplierIdsForDate,
+    existingBookings,
+    reviewsBySupplier,
+    promotedSupplierIds,
+    mediaCountBySupplier,
   ]);
+
+  // Curated Discovery Sections (Zero Prices)
+  const featuredSuppliers = useMemo(
+    () =>
+      suppliers
+        .filter((s) => promotedSupplierIds.has(s.id))
+        .slice(0, 6),
+    [suppliers, promotedSupplierIds]
+  );
+
+  const topRatedSuppliers = useMemo(
+    () =>
+      [...suppliers]
+        .filter((s) => {
+          const stats = getRatingStats(s);
+          const sat = getSatisfactionStats(
+            stats.rating,
+            stats.reviewCount,
+            reviewsBySupplier[s.id] || [],
+            s.ownerUid === 'system'
+          );
+          return !sat.isNewSupplier;
+        })
+        .sort((a, b) => {
+          const sa = getRatingStats(a);
+          const sb = getRatingStats(b);
+          return sb.rating - sa.rating || sb.reviewCount - sa.reviewCount;
+        })
+        .slice(0, 5),
+    [suppliers, getRatingStats, reviewsBySupplier]
+  );
+
+  const popularSuppliers = useMemo(
+    () =>
+      [...suppliers]
+        .sort((a, b) => {
+          const ba = getSupplierCompletedBookings(a, existingBookings);
+          const bb = getSupplierCompletedBookings(b, existingBookings);
+          return bb - ba || getRatingStats(b).reviewCount - getRatingStats(a).reviewCount;
+        })
+        .slice(0, 5),
+    [suppliers, existingBookings, getRatingStats]
+  );
+
+  const newlyRegisteredSuppliers = useMemo(
+    () =>
+      [...suppliers]
+        .filter((s) => {
+          const stats = getRatingStats(s);
+          return stats.reviewCount < 5 || (s.joinedLabel || '').includes('2026');
+        })
+        .sort((a, b) => {
+          const msB = toTimestampMillis(b.createdAt);
+          const msA = toTimestampMillis(a.createdAt);
+          if (msA !== msB) return msB - msA;
+          return getRatingStats(a).reviewCount - getRatingStats(b).reviewCount;
+        })
+        .slice(0, 5),
+    [suppliers, getRatingStats]
+  );
 
   const activeFilterChips = useMemo(() => {
     const chips: { key: string; label: string; onClear: () => void }[] = [];
+    if (filters.eventCategory !== 'All') {
+      chips.push({
+        key: 'eventCat',
+        label: filters.eventCategory,
+        onClear: () => onFiltersChange({ ...filters, eventCategory: 'All' }),
+      });
+    }
     if (category !== 'All') {
       chips.push({
         key: 'cat',
@@ -344,14 +607,6 @@ export function ExploreView({
         onClear: () => onFiltersChange({ ...filters, eventDate: '' }),
       });
     }
-    if (effectivePriceRange !== 'all') {
-      const match = PRICE_RANGE_OPTIONS.find((p) => p.value === effectivePriceRange);
-      chips.push({
-        key: 'price',
-        label: match?.shortLabel || effectivePriceRange,
-        onClear: () => onFiltersChange({ ...filters, priceRange: 'all' }),
-      });
-    }
     if (filters.minRating > 0) {
       chips.push({
         key: 'rating',
@@ -366,8 +621,8 @@ export function ExploreView({
         onClear: () => onFiltersChange({ ...filters, verifiedOnly: false }),
       });
     }
-    if (effectiveSortBy !== 'recommended') {
-      const sortLabel = SORT_OPTIONS.find((o) => o.value === effectiveSortBy)?.label || effectiveSortBy;
+    if (filters.sortBy !== 'recommended') {
+      const sortLabel = SORT_OPTIONS.find((o) => o.value === filters.sortBy)?.label || filters.sortBy;
       chips.push({
         key: 'sort',
         label: sortLabel,
@@ -375,7 +630,7 @@ export function ExploreView({
       });
     }
     return chips;
-  }, [category, filters, effectivePriceRange, effectiveSortBy, onCategoryChange, onFiltersChange]);
+  }, [category, filters, onCategoryChange, onFiltersChange]);
 
   const filteredLocationGroups = useMemo(() => {
     const q = locationSearch
@@ -435,19 +690,10 @@ export function ExploreView({
     onFiltersChange(DEFAULT_FILTERS);
   };
 
-  const handleCarouselScroll = () => {
-    const el = carouselRef.current;
-    if (!el || !el.clientWidth) return;
-    const idx = Math.round(el.scrollLeft / el.clientWidth);
-    if (idx !== spotlightIndex) {
-      setSpotlightIndex(Math.max(0, Math.min(SPOTLIGHT_BANNERS.length - 1, idx)));
-    }
-  };
-
   return (
-    <div className="space-y-4">
-      {/* Luxury Floating Search & Filter Capsule */}
-      <div className="space-y-1.5">
+    <div className="space-y-5">
+      {/* Section 1: Search Bar & Location Selector */}
+      <section aria-label="Search suppliers" className="space-y-1.5">
         <div className="w-full h-12 rounded-full border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-card)] shadow-[0_6px_24px_-6px_rgba(18,20,23,0.08)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.45)] flex items-center pl-4 pr-1.5 gap-2.5 focus-within:border-[var(--eh-ink)]/35 transition-colors">
           <Search
             strokeWidth={1.6}
@@ -457,7 +703,17 @@ export function ExploreView({
             type="search"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search photographers, venues, towns..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                handleAddRecentSearch(query);
+              }
+            }}
+            onBlur={() => {
+              if (query.trim()) {
+                handleAddRecentSearch(query);
+              }
+            }}
+            placeholder="Search suppliers, event types, towns..."
             aria-label="Search suppliers"
             className="flex-1 min-w-0 h-full bg-transparent text-sm text-[var(--eh-ink)] placeholder:text-[var(--eh-mute)] focus:outline-none"
           />
@@ -484,7 +740,6 @@ export function ExploreView({
           </button>
         </div>
 
-        {/* Quick Location Selector */}
         <div className="flex items-center justify-between gap-2 px-1">
           <button
             type="button"
@@ -496,17 +751,60 @@ export function ExploreView({
             <span className="truncate">{getLocationLabel(filters.town)}</span>
             <ChevronDown strokeWidth={1.5} className="w-3.5 h-3.5 text-[var(--eh-icon-muted)] shrink-0" />
           </button>
-          {activeFilterCount > 0 && (
+          {(activeFilterCount > 0 || normalizedQuery.length > 0) && (
             <button
               type="button"
-              onClick={handleResetAll}
+              onClick={() => {
+                onQueryChange('');
+                handleResetAll();
+              }}
               className="min-h-[44px] px-2 text-xs font-medium text-[var(--eh-accent)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Reset ({activeFilterCount})
+              Reset{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
             </button>
           )}
         </div>
-      </div>
+      </section>
+
+      {/* Recent Searches Pill-Shaped List */}
+      {recentSearches.length > 0 && (
+        <div
+          aria-label="Recent searches"
+          className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 px-0.5"
+        >
+          <span className="text-[11px] font-semibold text-[var(--eh-mute)] whitespace-nowrap shrink-0 flex items-center gap-1">
+            <Clock className="w-3 h-3" /> Recent:
+          </span>
+          {recentSearches.map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => {
+                triggerHaptic(6);
+                onQueryChange(term);
+                handleAddRecentSearch(term);
+              }}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full border border-[var(--eh-glass-border)] bg-[var(--eh-card)] hover:border-[var(--eh-brand)] px-3.5 py-1.5 text-xs font-medium text-[var(--eh-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 shadow-xs"
+            >
+              <span>{term}</span>
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => handleRemoveRecentSearch(e, term)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    handleRemoveRecentSearch(e as unknown as React.MouseEvent, term);
+                  }
+                }}
+                className="w-4 h-4 rounded-full hover:bg-[var(--eh-bg)] inline-flex items-center justify-center text-[var(--eh-mute)] hover:text-[var(--eh-ink)] cursor-pointer"
+                aria-label={`Remove ${term} from recent searches`}
+              >
+                <X className="w-3 h-3" />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Active Filter Controls Strip */}
       {activeFilterChips.length > 0 && (
@@ -540,155 +838,433 @@ export function ExploreView({
         </div>
       )}
 
-      {/* Swipeable Editorial Spotlight Carousel */}
-      <section aria-label="Featured collections" className="relative">
-        <div
-          ref={carouselRef}
-          onScroll={handleCarouselScroll}
-          className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl"
-        >
-          {combinedBanners.map((banner) => (
+      {/* HeroCarousel Section (above Browse Event Categories) */}
+      {normalizedQuery.length === 0 && heroSlides.length > 0 && (
+        <HeroCarousel
+          slides={heroSlides}
+          intervalMs={8000}
+          onOpenSupplier={onOpenSupplier}
+          onSelectCategory={onCategoryChange}
+        />
+      )}
+
+      {/* Section 2: Browse Event Categories & Service Navigation */}
+      <section aria-label="Browse Event Categories" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[var(--eh-ink)]">Browse Event Categories</h2>
+            <p className="text-xs text-[var(--eh-mute)]">
+              Filter by celebration type or specialty craft
+            </p>
+          </div>
+          {filters.eventCategory !== 'All' && (
             <button
-              key={banner.id}
               type="button"
-              onClick={() => {
-                triggerHaptic(8);
-                if ('supplierId' in banner && banner.supplierId) {
-                  onOpenSupplier(banner.supplierId);
-                } else if ('categoryTarget' in banner && banner.categoryTarget) {
-                  onCategoryChange(banner.categoryTarget);
-                }
-              }}
-              className="relative w-full shrink-0 snap-start aspect-[16/8.2] rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)] text-left group cursor-pointer active:scale-[0.99] transition-transform shadow-[0_12px_32px_-12px_rgba(18,20,23,0.22)]"
+              onClick={() => onFiltersChange({ ...filters, eventCategory: 'All' })}
+              className="text-xs font-semibold text-[var(--eh-brand)] cursor-pointer min-h-[36px] px-2"
             >
-              {!loadedBanners[banner.id] && (
-                <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
-              )}
-              <img
-                src={banner.image}
-                alt={banner.title}
-                referrerPolicy="no-referrer"
-                onLoad={() => setLoadedBanners((prev) => ({ ...prev, [banner.id]: true }))}
-                onError={() => setLoadedBanners((prev) => ({ ...prev, [banner.id]: true }))}
-                className={`w-full h-full object-cover transition-[opacity,transform] duration-500 group-hover:scale-[1.03] ${
-                  loadedBanners[banner.id] ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090A0D]/90 via-[#090A0D]/40 to-transparent p-4 flex flex-col justify-end">
-                <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FF8EC4]">
-                  {banner.kicker}
-                </span>
-                <h2 className="font-display text-[17px] font-semibold text-white leading-snug line-clamp-2 mt-1">
-                  {banner.title}
-                </h2>
-                <span className="mt-1.5 text-[11px] font-medium text-white/85 underline underline-offset-4 decoration-white/40">
-                  {banner.actionLabel}
-                </span>
-              </div>
+              All events
             </button>
-          ))}
+          )}
         </div>
 
-        <div className="flex justify-center gap-1.5 mt-2.5" aria-hidden="true">
-          {combinedBanners.map((b, i) => (
-            <span
-              key={b.id}
-              className={`h-1 rounded-full transition-all ${
-                spotlightIndex === i ? 'w-4 bg-[var(--eh-brand)]' : 'w-1.5 bg-[var(--eh-line)]'
-              }`}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* 2-Row Custom Monoline Category Navigation */}
-      <section aria-label="Service categories" className="-mx-4">
-        <div
-          role="tablist"
-          aria-label="Supplier categories"
-          className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-56px)/4)] gap-x-2 gap-y-2.5 overflow-x-auto px-4 pb-1.5 no-scrollbar scroll-px-4"
-        >
-          {(categories.length > 0 ? categories : CATEGORIES).map((cat) => {
-            const active = category === cat;
-            const Icon = CATEGORY_ICON_MAP[cat] || AllCategoryIcon;
-            const label = SHORT_CATEGORY_LABELS[cat] || cat;
+        <div className="grid grid-cols-2 gap-2.5">
+          {EVENT_CATEGORY_META.map((item) => {
+            const active = filters.eventCategory === item.category;
             return (
               <button
-                key={cat}
+                key={item.category}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={cat}
                 onClick={() => {
                   triggerHaptic(6);
-                  onCategoryChange(cat);
+                  onFiltersChange({
+                    ...filters,
+                    eventCategory: active ? 'All' : item.category,
+                  });
                 }}
-                className="flex flex-col items-center justify-start gap-1.5 py-0.5 px-0.5 rounded-xl transition-transform active:scale-95 cursor-pointer group min-h-[74px]"
+                className={`rounded-2xl border p-3 text-left transition-all active:scale-[0.98] cursor-pointer min-h-[68px] bg-gradient-to-br ${
+                  active
+                    ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/12 shadow-sm shadow-[var(--eh-brand)]/15'
+                    : `${item.gradient} bg-[var(--eh-card)] hover:border-[var(--eh-glass-border-hover)]`
+                }`}
               >
-                <span
-                  className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-all ${
-                    active
-                      ? 'bg-[var(--eh-cat-active-bg)] border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-[0_4px_12px_-4px_rgba(225,29,116,0.18)]'
-                      : 'bg-[var(--eh-cat-bg)] border-[var(--eh-cat-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
-                  }`}
-                >
-                  <Icon className="w-[22px] h-[22px]" />
-                </span>
-                <span
-                  className={`text-[11px] tracking-[0.01em] leading-[1.2] text-center line-clamp-2 min-h-[26px] w-full transition-colors ${
-                    active
-                      ? 'text-[var(--eh-cat-active-accent)] font-semibold'
-                      : 'text-[var(--eh-cat-label)] font-medium'
-                  }`}
-                >
-                  {label}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-sm font-bold ${
+                      active ? 'text-[var(--eh-brand)]' : 'text-[var(--eh-ink)]'
+                    }`}
+                  >
+                    {item.category}
+                  </span>
+                  {active && <Check className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />}
+                </div>
+                <p className="text-[11px] text-[var(--eh-mute)] mt-0.5 line-clamp-1">
+                  {item.subtitle}
+                </p>
               </button>
             );
           })}
         </div>
+
+        {/* 2-Row Service Specialty Navigation */}
+        <div className="-mx-4">
+          <div
+            role="tablist"
+            aria-label="Supplier service categories"
+            className="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-56px)/4)] gap-x-2 gap-y-2.5 overflow-x-auto px-4 pb-1.5 no-scrollbar scroll-px-4"
+          >
+            {(categories.length > 0 ? categories : CATEGORIES).map((cat) => {
+              const active = category === cat;
+              const Icon = CATEGORY_ICON_MAP[cat] || AllCategoryIcon;
+              const label = SHORT_CATEGORY_LABELS[cat] || cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={cat}
+                  onClick={() => {
+                    triggerHaptic(6);
+                    onCategoryChange(cat);
+                  }}
+                  className="flex flex-col items-center justify-start gap-1.5 py-0.5 px-0.5 rounded-xl transition-transform active:scale-95 cursor-pointer group min-h-[74px]"
+                >
+                  <span
+                    className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-all ${
+                      active
+                        ? 'bg-[var(--eh-cat-active-bg)] border-[var(--eh-cat-active-border)] text-[var(--eh-cat-active-accent)] shadow-[0_4px_12px_-4px_rgba(225,29,116,0.18)]'
+                        : 'bg-[var(--eh-cat-bg)] border-[var(--eh-cat-border)] text-[var(--eh-cat-icon)] group-hover:border-[var(--eh-glass-border-hover)]'
+                    }`}
+                  >
+                    <Icon className="w-[22px] h-[22px]" />
+                  </span>
+                  <span
+                    className={`text-[11px] tracking-[0.01em] leading-[1.2] text-center line-clamp-2 min-h-[26px] w-full transition-colors ${
+                      active
+                        ? 'text-[var(--eh-cat-active-accent)] font-semibold'
+                        : 'text-[var(--eh-cat-label)] font-medium'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
-      {/* Single-Column Portrait Discovery Feed */}
-      {filteredSuppliers.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredSuppliers.map((supplier) => {
-            const stats = getRatingStats(supplier);
-            const distance = getMockVenueDistance(supplier, filters.town);
-            return (
-              <SupplierCard
-                key={supplier.id}
-                supplier={supplier}
-                isSaved={favorites.has(supplier.id)}
-                rating={stats.rating}
-                reviewCount={stats.reviewCount}
-                hidePricing={shouldHidePricing?.(supplier)}
-                distanceLabel={distance.label}
-                isNearbyVenue={distance.isNearby}
-                onOpen={onOpenSupplier}
-                onToggleSave={onToggleFavorite}
-              />
-            );
-          })}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
-          <p className="text-sm text-[var(--eh-mute)]">
-            No suppliers match your current filters. Try another town, date, or category.
-          </p>
-          {(activeFilterCount > 0 || normalizedQuery.length > 0) && (
-            <button
-              type="button"
-              onClick={() => {
-                onQueryChange('');
-                handleResetAll();
-              }}
-              className="mt-4 min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
-            >
-              Clear filters
-            </button>
+      {isDiscoveryHome ? (
+        <>
+          {/* Section 3: Featured Suppliers (Paid / Approved Sponsored Partners) */}
+          <section aria-label="Featured Suppliers" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Award className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-[var(--eh-ink)]">Featured Suppliers</h2>
+                  <p className="text-[11px] text-[var(--eh-mute)]">
+                    Sponsored EventHub PH partners · Portfolios without price bias
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onFiltersChange({ ...filters, sortBy: 'featured' })}
+                className="text-xs font-semibold text-[var(--eh-brand)] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+              >
+                See all
+              </button>
+            </div>
+
+            {/* Featured Supplier Cards */}
+            <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory -mx-4 px-4">
+              {featuredSuppliers.map((supplier) => {
+                const stats = getRatingStats(supplier);
+                return (
+                  <div key={supplier.id} className="w-[86%] shrink-0 snap-start">
+                    <SupplierCard
+                      supplier={supplier}
+                      isSaved={favorites.has(supplier.id)}
+                      rating={stats.rating}
+                      reviewCount={stats.reviewCount}
+                      reviews={reviewsBySupplier[supplier.id] || []}
+                      featuredLabel="Featured"
+                      compact
+                      onOpen={onOpenSupplier}
+                      onToggleSave={onToggleFavorite}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Section 4: Top Rated Suppliers (>= 5 verified reviews) */}
+          {topRatedSuppliers.length > 0 && (
+            <section aria-label="Top Rated Suppliers" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Star className="w-4 h-4 text-[var(--eh-sun)] fill-[var(--eh-sun)] shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-[var(--eh-ink)]">Top Rated Suppliers</h2>
+                    <p className="text-[11px] text-[var(--eh-mute)]">
+                      Highest client satisfaction & 5+ verified reviews
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onFiltersChange({ ...filters, sortBy: 'rating_desc' })}
+                  className="text-xs font-semibold text-[var(--eh-brand)] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+                >
+                  View all
+                </button>
+              </div>
+              <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory -mx-4 px-4">
+                {topRatedSuppliers.map((supplier) => {
+                  const stats = getRatingStats(supplier);
+                  return (
+                    <div key={supplier.id} className="w-[86%] shrink-0 snap-start">
+                      <SupplierCard
+                        supplier={supplier}
+                        isSaved={favorites.has(supplier.id)}
+                        rating={stats.rating}
+                        reviewCount={stats.reviewCount}
+                        reviews={reviewsBySupplier[supplier.id] || []}
+                        compact
+                        onOpen={onOpenSupplier}
+                        onToggleSave={onToggleFavorite}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           )}
-        </div>
+
+          {/* Section 5: Popular Suppliers */}
+          {popularSuppliers.length > 0 && (
+            <section aria-label="Popular Suppliers" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Flame className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-[var(--eh-ink)]">Popular Suppliers</h2>
+                    <p className="text-[11px] text-[var(--eh-mute)]">
+                      Most booked teams across Zamboanga Peninsula
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onFiltersChange({ ...filters, sortBy: 'most_booked' })}
+                  className="text-xs font-semibold text-[var(--eh-brand)] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+                >
+                  View all
+                </button>
+              </div>
+              <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory -mx-4 px-4">
+                {popularSuppliers.map((supplier) => {
+                  const stats = getRatingStats(supplier);
+                  return (
+                    <div key={supplier.id} className="w-[86%] shrink-0 snap-start">
+                      <SupplierCard
+                        supplier={supplier}
+                        isSaved={favorites.has(supplier.id)}
+                        rating={stats.rating}
+                        reviewCount={stats.reviewCount}
+                        reviews={reviewsBySupplier[supplier.id] || []}
+                        compact
+                        onOpen={onOpenSupplier}
+                        onToggleSave={onToggleFavorite}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Section 6: Newly Registered Suppliers */}
+          {newlyRegisteredSuppliers.length > 0 && (
+            <section aria-label="Newly Registered Suppliers" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="w-4 h-4 text-sky-500 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-[var(--eh-ink)]">
+                      Newly Registered Suppliers
+                    </h2>
+                    <p className="text-[11px] text-[var(--eh-mute)]">
+                      Fresh verified creative studios & event teams
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onFiltersChange({ ...filters, sortBy: 'recently_added' })}
+                  className="text-xs font-semibold text-[var(--eh-brand)] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+                >
+                  See newest
+                </button>
+              </div>
+              <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory -mx-4 px-4">
+                {newlyRegisteredSuppliers.map((supplier) => {
+                  const stats = getRatingStats(supplier);
+                  return (
+                    <div key={supplier.id} className="w-[86%] shrink-0 snap-start">
+                      <SupplierCard
+                        supplier={supplier}
+                        isSaved={favorites.has(supplier.id)}
+                        rating={stats.rating}
+                        reviewCount={stats.reviewCount}
+                        reviews={reviewsBySupplier[supplier.id] || []}
+                        compact
+                        onOpen={onOpenSupplier}
+                        onToggleSave={onToggleFavorite}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Section 7: Browse Suppliers by Location + Full Recommended Directory */}
+          <section aria-label="Browse Suppliers by Location" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <MapPin className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-[var(--eh-ink)]">
+                    Browse Suppliers by Location
+                  </h2>
+                  <p className="text-[11px] text-[var(--eh-mute)]">
+                    Discover trusted teams in your event city or town
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openLocationPicker(false)}
+                className="text-xs font-semibold text-[var(--eh-brand)] hover:underline whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
+              >
+                All areas
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {QUICK_LOCATION_HUBS.map((hub) => (
+                <button
+                  key={hub.value}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    onFiltersChange({ ...filters, town: hub.value });
+                  }}
+                  className="min-h-[54px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)] hover:border-[var(--eh-brand)] px-3 py-2 text-left transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <p className="text-xs font-bold text-[var(--eh-ink)] truncate">{hub.label}</p>
+                  <p className="text-[10px] text-[var(--eh-mute)] truncate">{hub.region}</p>
+                </button>
+              ))}
+            </div>
+
+            {/* Full Recommended Suppliers List */}
+            <div className="pt-2 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[var(--eh-ok)] shrink-0" />
+                  <h3 className="text-base font-bold text-[var(--eh-ink)]">
+                    Recommended for You
+                  </h3>
+                </div>
+                <span className="text-xs text-[var(--eh-mute)] tabular-nums">
+                  {filteredSuppliers.length} suppliers
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-4">
+                {filteredSuppliers.map((supplier) => {
+                  const stats = getRatingStats(supplier);
+                  return (
+                    <SupplierCard
+                      key={supplier.id}
+                      supplier={supplier}
+                      isSaved={favorites.has(supplier.id)}
+                      rating={stats.rating}
+                      reviewCount={stats.reviewCount}
+                      reviews={reviewsBySupplier[supplier.id] || []}
+                      featuredLabel={promotedSupplierIds.has(supplier.id) ? 'Featured' : undefined}
+                      onOpen={onOpenSupplier}
+                      onToggleSave={onToggleFavorite}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        </>
+      ) : (
+        /* Filtered / Searched Discovery Results */
+        <section aria-label="Search and filter results" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--eh-ink)]">
+              {filteredSuppliers.length}{' '}
+              {filteredSuppliers.length === 1 ? 'Supplier Found' : 'Suppliers Found'}
+            </h2>
+            <select
+              aria-label="Sort discovery results"
+              value={filters.sortBy}
+              onChange={(e) => onFiltersChange({ ...filters, sortBy: e.target.value as SortOption })}
+              className="min-h-[38px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] px-2.5 py-1 text-xs font-medium text-[var(--eh-ink)]"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {filteredSuppliers.length > 0 ? (
+            <div className="grid grid-cols-1 gap-4">
+              {filteredSuppliers.map((supplier) => {
+                const stats = getRatingStats(supplier);
+                return (
+                  <SupplierCard
+                    key={supplier.id}
+                    supplier={supplier}
+                    isSaved={favorites.has(supplier.id)}
+                    rating={stats.rating}
+                    reviewCount={stats.reviewCount}
+                    reviews={reviewsBySupplier[supplier.id] || []}
+                    featuredLabel={promotedSupplierIds.has(supplier.id) ? 'Featured' : undefined}
+                    onOpen={onOpenSupplier}
+                    onToggleSave={onToggleFavorite}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-8 text-center shadow-lg shadow-black/10">
+              <p className="text-sm text-[var(--eh-mute)]">
+                No suppliers match your current filters. Try another town, event type, date, or category.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onQueryChange('');
+                  handleResetAll();
+                }}
+                className="mt-4 min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/80 px-4 py-2 text-sm font-semibold text-[var(--eh-ink)] cursor-pointer"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
       <footer className="pt-5 pb-2 border-t border-[var(--eh-line)] text-center text-sm text-[var(--eh-mute)]">
@@ -702,7 +1278,7 @@ export function ExploreView({
         </button>
       </footer>
 
-      {/* Spring Filter Sheet */}
+      {/* Spring Filter Sheet (Zero Pricing Controls) */}
       <SpringSheet open={filterOpen} onClose={() => onSetFilterOpen(false)} title="Filters">
         <div className="space-y-4">
           <div>
@@ -724,8 +1300,32 @@ export function ExploreView({
 
           <div className="grid grid-cols-1 gap-3">
             <div>
+              <label htmlFor="filter-event-category" className="block text-sm text-[var(--eh-mute)] mb-1.5">
+                Event celebration type
+              </label>
+              <select
+                id="filter-event-category"
+                value={filters.eventCategory}
+                onChange={(e) =>
+                  onFiltersChange({
+                    ...filters,
+                    eventCategory: e.target.value as EventCategory | 'All',
+                  })
+                }
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+              >
+                <option value="All">All event types</option>
+                {EVENT_CATEGORIES.map((ec) => (
+                  <option key={ec} value={ec}>
+                    {ec}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label htmlFor="filter-service" className="block text-sm text-[var(--eh-mute)] mb-1.5">
-                Service
+                Service specialty
               </label>
               <select
                 id="filter-service"
@@ -775,28 +1375,6 @@ export function ExploreView({
           </div>
 
           <div className="grid grid-cols-1 gap-3">
-            {!isSupplierViewer && (
-              <div>
-                <label htmlFor="filter-price" className="block text-sm text-[var(--eh-mute)] mb-1.5">
-                  Package budget
-                </label>
-                <select
-                  id="filter-price"
-                  value={filters.priceRange}
-                  onChange={(e) =>
-                    onFiltersChange({ ...filters, priceRange: e.target.value as PriceRangeKey })
-                  }
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
-                >
-                  {PRICE_RANGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             <div>
               <label htmlFor="filter-rating" className="block text-sm text-[var(--eh-mute)] mb-1.5">
                 Minimum rating
@@ -812,26 +1390,24 @@ export function ExploreView({
                 <option value={4.8}>4.8★ and up</option>
               </select>
             </div>
-          </div>
 
-          <div>
-            <label htmlFor="filter-sort" className="block text-sm text-[var(--eh-mute)] mb-1.5">
-              Sort results
-            </label>
-            <select
-              id="filter-sort"
-              value={effectiveSortBy}
-              onChange={(e) => onFiltersChange({ ...filters, sortBy: e.target.value as SortOption })}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
-            >
-              {SORT_OPTIONS.filter(
-                (opt) => !isSupplierViewer || (opt.value !== 'price_asc' && opt.value !== 'price_desc')
-              ).map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label htmlFor="filter-sort" className="block text-sm text-[var(--eh-mute)] mb-1.5">
+                Sort results
+              </label>
+              <select
+                id="filter-sort"
+                value={filters.sortBy}
+                onChange={(e) => onFiltersChange({ ...filters, sortBy: e.target.value as SortOption })}
+                className="w-full min-h-[44px] rounded-xl border border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 backdrop-blur-[16px] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <button
@@ -994,7 +1570,7 @@ export function ExploreView({
                           }`}
                         >
                           <span className="truncate">{loc.label}</span>
-                          {selected && <Check className="w-4 h-4 shrink-0 text-[var(--eh-brand)]" />}
+                          {selected && <Check className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />}
                         </button>
                       );
                     })}

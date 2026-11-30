@@ -49,7 +49,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'uid', 'name', 'email', 'role', 'termsAccepted',
           'dob', 'idType', 'idExpiry', 'idNoExpiry', 'idFileName',
-          'idImagePreview', 'idSubmitted', 'idStatus', 'favorites', 'createdAt', 'updatedAt'
+          'idImagePreview', 'idSubmitted', 'idStatus',
+          'selfieSubmitted', 'selfieStatus', 'selfieDataUrl', 'selfieStoragePath', 'adminReviewNote',
+          'favorites', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
@@ -64,6 +66,11 @@ service cloud.firestore {
         (!('idImagePreview' in data) || (data.idImagePreview is string && data.idImagePreview.size() <= 220000)) &&
         data.idSubmitted is bool &&
         data.idStatus in ['pending', 'verified', 'rejected'] &&
+        (!('selfieSubmitted' in data) || data.selfieSubmitted is bool) &&
+        (!('selfieStatus' in data) || data.selfieStatus in ['pending', 'verified', 'rejected']) &&
+        (!('selfieDataUrl' in data) || (data.selfieDataUrl is string && data.selfieDataUrl.size() <= 680000)) &&
+        (!('selfieStoragePath' in data) || (data.storagePath is string && data.storagePath.size() <= 240)) &&
+        (!('adminReviewNote' in data) || (data.adminReviewNote is string && data.adminReviewNote.size() <= 300)) &&
         data.favorites is list && data.favorites.size() <= 50 &&
         (data.favorites.size() == 0 || data.favorites[0] is string) &&
         data.createdAt is timestamp &&
@@ -78,7 +85,10 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'name', 'categories', 'city', 'rating', 'reviewCount',
-          'hue', 'bio', 'imageUrl', 'ownerUid', 'isActive', 'packages',
+          'hue', 'bio', 'imageUrl', 'businessLogo', 'coverPhoto',
+          'businessCategories', 'isFeatured', 'joinedLabel', 'completedBookings',
+          'allowsDoubleBooking', 'maxBookingsPerDay', 'doubleBookingNote',
+          'ownerUid', 'isActive', 'packages',
           'bookedDays', 'blockedDates', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
@@ -90,9 +100,22 @@ service cloud.firestore {
         data.hue is number && data.hue >= 0 && data.hue <= 360 &&
         data.bio is string && data.bio.size() >= 2 && data.bio.size() <= 600 &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 300)) &&
+        (!('businessLogo' in data) || (data.businessLogo is string && data.businessLogo.size() >= 10 && data.businessLogo.size() <= 450000)) &&
+        (!('coverPhoto' in data) || (data.coverPhoto is string && data.coverPhoto.size() >= 10 && data.coverPhoto.size() <= 450000)) &&
+        (!('businessCategories' in data) || (
+          data.businessCategories is list &&
+          data.businessCategories.size() <= 4 &&
+          (data.businessCategories.size() == 0 || data.businessCategories[0] in ['Weddings', 'Birthdays', 'Debut', 'Baptism'])
+        )) &&
+        (!('isFeatured' in data) || data.isFeatured is bool) &&
+        (!('joinedLabel' in data) || (data.joinedLabel is string && data.joinedLabel.size() <= 40)) &&
+        (!('completedBookings' in data) || (data.completedBookings is number && data.completedBookings >= 0)) &&
+        (!('allowsDoubleBooking' in data) || data.allowsDoubleBooking is bool) &&
+        (!('maxBookingsPerDay' in data) || (data.maxBookingsPerDay is number && data.maxBookingsPerDay >= 1 && data.maxBookingsPerDay <= 2)) &&
+        (!('doubleBookingNote' in data) || (data.doubleBookingNote is string && data.doubleBookingNote.size() <= 200)) &&
         isValidId(data.ownerUid) &&
         data.isActive is bool &&
-        data.packages is list && data.packages.size() >= 1 && data.packages.size() <= 10 &&
+        data.packages is list && data.packages.size() >= 1 && data.packages.size() <= 50 &&
         data.packages[0] is map &&
         data.bookedDays is list && data.bookedDays.size() <= 62 &&
         (data.bookedDays.size() == 0 || data.bookedDays[0] is number) &&
@@ -105,21 +128,99 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isRecentWorkSlotId(mediaId, sid, slot) {
+      return slot is int && slot >= 0 && slot <= 9 && mediaId == (sid + '_rw_' + string(slot));
+    }
+
+    function isValidJpegSource(val) {
+      return val is string &&
+        val.size() >= 10 &&
+        (val.matches('^data:image/jpeg;base64,.*') || val.matches('^https://firebasestorage\\.googleapis\\.com/.*'));
+    }
+
     function isValidSupplierMedia(data) {
       return data.keys().hasAll([
           'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'uploaderUid', 'isPublic', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'supplierId', 'packageIndex', 'mediaType', 'dataUrl', 'label', 'uploaderUid', 'isPublic', 'createdAt'
+          'supplierId', 'packageIndex', 'mediaType', 'kind', 'mimeType', 'dataUrl',
+          'thumbnailUrl', 'storagePath', 'thumbnailStoragePath', 'fileSizeBytes',
+          'slot', 'contentHash', 'createdAtMs', 'label',
+          'eventCategory', 'displayOrder', 'imageDescription',
+          'uploaderUid', 'isPublic', 'createdAt'
         ]) &&
         isValidId(data.supplierId) &&
-        data.packageIndex is number && data.packageIndex >= 0 && data.packageIndex <= 10 &&
+        data.packageIndex is number && data.packageIndex >= 0 && data.packageIndex <= 100 &&
         data.mediaType in ['image', 'video'] &&
-        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 450000 &&
+        (!('kind' in data) || data.kind in ['recentWork', 'portfolio']) &&
+        (!('mimeType' in data) || data.mimeType == 'image/jpeg') &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 680000 &&
+        (!('thumbnailUrl' in data) || (isValidJpegSource(data.thumbnailUrl) && data.thumbnailUrl.size() <= 120000)) &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 240)) &&
+        (!('thumbnailStoragePath' in data) || (data.thumbnailStoragePath is string && data.thumbnailStoragePath.size() <= 240)) &&
+        (!('fileSizeBytes' in data) || (data.fileSizeBytes is number && data.fileSizeBytes > 0 && data.fileSizeBytes <= 512000)) &&
+        (!('slot' in data) || (data.slot is int && data.slot >= 0 && data.slot <= 9)) &&
+        (!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() >= 16 && data.contentHash.size() <= 128)) &&
+        (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs >= 0)) &&
         (!('label' in data) || (data.label is string && data.label.size() <= 120)) &&
+        (!('eventCategory' in data) || data.eventCategory in ['Weddings', 'Birthdays', 'Debut', 'Baptism']) &&
+        (!('displayOrder' in data) || (data.displayOrder is number && data.displayOrder >= 0 && data.displayOrder <= 10000)) &&
+        (!('imageDescription' in data) || (data.imageDescription is string && data.imageDescription.size() <= 200)) &&
+        (
+          !('kind' in data) ||
+          data.kind != 'recentWork' ||
+          (
+            data.mediaType == 'image' &&
+            data.mimeType == 'image/jpeg' &&
+            data.fileSizeBytes is number &&
+            data.fileSizeBytes > 0 &&
+            data.fileSizeBytes <= 512000 &&
+            data.slot is int &&
+            data.slot >= 0 &&
+            data.slot <= 9 &&
+            isValidJpegSource(data.dataUrl)
+          )
+        ) &&
         isValidId(data.uploaderUid) &&
         data.isPublic is bool &&
         data.createdAt is timestamp;
+    }
+
+    function isValidSupplierPackage(data) {
+      return data.keys().hasAll([
+          'id', 'supplierId', 'ownerUid', 'name', 'eventCategory',
+          'price', 'description', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'supplierId', 'ownerUid', 'name', 'eventCategory',
+          'price', 'duration', 'description', 'inclusions', 'addons',
+          'packageImages', 'customQuoteEnabled', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.supplierId) &&
+        data.supplierId.size() <= 64 &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.eventCategory in ['Weddings', 'Birthdays', 'Debut', 'Baptism'] &&
+        data.price is number && data.price >= 100 && data.price <= 5000000 &&
+        (!('duration' in data) || (data.duration is string && data.duration.size() <= 80)) &&
+        data.description is string && data.description.size() <= 600 &&
+        (!('inclusions' in data) || (
+          data.inclusions is list && data.inclusions.size() <= 30 &&
+          (data.inclusions.size() == 0 || data.inclusions[0] is string)
+        )) &&
+        (!('addons' in data) || (
+          data.addons is list && data.addons.size() <= 20 &&
+          (data.addons.size() == 0 || data.addons[0] is map)
+        )) &&
+        (!('packageImages' in data) || (
+          data.packageImages is list && data.packageImages.size() <= 5 &&
+          (data.packageImages.size() == 0 || (data.packageImages[0] is string && data.packageImages[0].size() <= 450000))
+        )) &&
+        (!('customQuoteEnabled' in data) || data.customQuoteEnabled is bool) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     function isValidBooking(data) {
@@ -131,8 +232,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'clientUid', 'clientName', 'supplierId', 'supplierName', 'supplierOwnerUid',
-          'packageIndex', 'packageName', 'packagePrice', 'depositAmount',
-          'paymentMethod', 'depositReference', 'depositProofImage',
+          'packageIndex', 'packageId', 'packageName', 'packagePrice',
+          'packageDuration', 'packageInclusions', 'selectedEventCategory',
+          'depositAmount', 'paymentMethod', 'depositReference', 'depositProofImage',
           'eventDate', 'eventTime', 'venue', 'guests', 'note',
           'status', 'isPast', 'reviewed', 'createdAt', 'updatedAt'
         ]) &&
@@ -141,9 +243,16 @@ service cloud.firestore {
         isValidId(data.supplierId) &&
         data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120 &&
         isValidId(data.supplierOwnerUid) &&
-        data.packageIndex is number && data.packageIndex >= 0 && data.packageIndex <= 10 &&
+        data.packageIndex is number && data.packageIndex >= 0 && data.packageIndex <= 100 &&
+        (!('packageId' in data) || (data.packageId is string && data.packageId.size() <= 128)) &&
         data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120 &&
         data.packagePrice is number && data.packagePrice > 0 &&
+        (!('packageDuration' in data) || (data.packageDuration is string && data.packageDuration.size() <= 80)) &&
+        (!('packageInclusions' in data) || (
+          data.packageInclusions is list && data.packageInclusions.size() <= 30 &&
+          (data.packageInclusions.size() == 0 || data.packageInclusions[0] is string)
+        )) &&
+        (!('selectedEventCategory' in data) || data.selectedEventCategory in ['Weddings', 'Birthdays', 'Debut', 'Baptism']) &&
         data.depositAmount is number && data.depositAmount > 0 &&
         data.paymentMethod in ['GCash', 'Maya', 'Credit or debit card'] &&
         (!('depositReference' in data) || (data.depositReference is string && data.depositReference.size() <= 60)) &&
@@ -259,7 +368,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'applicantUid', 'businessName', 'category', 'city',
-          'email', 'phone', 'status', 'createdAt', 'updatedAt'
+          'email', 'phone', 'businessLogo', 'coverPhoto', 'status', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.applicantUid) &&
         data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120 &&
@@ -267,6 +376,8 @@ service cloud.firestore {
         data.city is string && data.city.size() >= 2 && data.city.size() <= 120 &&
         data.email is string && data.email.size() <= 180 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32 &&
+        (!('businessLogo' in data) || (data.businessLogo is string && data.businessLogo.size() >= 10 && data.businessLogo.size() <= 450000)) &&
+        (!('coverPhoto' in data) || (data.coverPhoto is string && data.coverPhoto.size() >= 10 && data.coverPhoto.size() <= 450000)) &&
         data.status in ['Pending', 'Approved', 'Rejected'] &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -401,7 +512,27 @@ service cloud.firestore {
           isAdmin() ||
           (existing().ownerUid == request.auth.uid &&
             incoming().ownerUid == existing().ownerUid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'packages', 'bookedDays', 'blockedDates', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bio', 'businessLogo', 'coverPhoto', 'businessCategories',
+              'packages', 'bookedDays', 'blockedDates',
+              'allowsDoubleBooking', 'maxBookingsPerDay', 'doubleBookingNote',
+              'updatedAt'
+            ]) &&
+            (
+              !incoming().diff(existing()).affectedKeys().hasAny([
+                'bio', 'businessLogo', 'coverPhoto', 'businessCategories'
+              ]) ||
+              (
+                'businessLogo' in incoming() &&
+                incoming().businessLogo is string &&
+                incoming().businessLogo.size() >= 10 &&
+                incoming().businessLogo.size() <= 450000 &&
+                'coverPhoto' in incoming() &&
+                incoming().coverPhoto is string &&
+                incoming().coverPhoto.size() >= 10 &&
+                incoming().coverPhoto.size() <= 450000
+              )
+            ))
         );
       allow delete: if isAdmin() && isValidId(supplierId);
     }
@@ -413,13 +544,77 @@ service cloud.firestore {
         isValidSupplierMedia(incoming()) &&
         incoming().uploaderUid == request.auth.uid &&
         incoming().isPublic == true &&
-        incoming().createdAt == request.time && (
+        incoming().createdAt == request.time &&
+        (
+          !('kind' in incoming()) ||
+          incoming().kind != 'recentWork' ||
+          isRecentWorkSlotId(mediaId, incoming().supplierId, incoming().slot)
+        ) && (
           isAdmin() ||
           (exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) &&
             get(/databases/$(database)/documents/suppliers/$(incoming().supplierId)).data.ownerUid == request.auth.uid)
         );
+      allow update: if isVerifiedUser() && isValidId(mediaId) &&
+        isValidSupplierMedia(incoming()) &&
+        incoming().supplierId == existing().supplierId &&
+        incoming().uploaderUid == existing().uploaderUid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().uploaderUid == request.auth.uid &&
+            incoming().isPublic == existing().isPublic &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'packageIndex', 'mediaType', 'mimeType', 'dataUrl', 'thumbnailUrl',
+              'storagePath', 'thumbnailStoragePath', 'fileSizeBytes', 'contentHash',
+              'label', 'eventCategory', 'displayOrder', 'imageDescription'
+            ]))
+        );
       allow delete: if isVerifiedUser() && isValidId(mediaId) && (
-        existing().uploaderUid == request.auth.uid || isAdmin()
+        existing().uploaderUid == request.auth.uid ||
+        (exists(/databases/$(database)/documents/suppliers/$(existing().supplierId)) &&
+          get(/databases/$(database)/documents/suppliers/$(existing().supplierId)).data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    match /supplierPackages/{packageId} {
+      allow get: if isValidId(packageId) && isSignedIn() && (
+        resource == null ||
+        existing().isActive == true ||
+        existing().ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.isActive == true ||
+        resource.data.ownerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(packageId) &&
+        isValidSupplierPackage(incoming()) &&
+        incoming().id == packageId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid &&
+            exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId)) &&
+            get(/databases/$(database)/documents/suppliers/$(incoming().supplierId)).data.ownerUid == request.auth.uid)
+        );
+      allow update: if isVerifiedUser() && isValidId(packageId) &&
+        isValidSupplierPackage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().supplierId == existing().supplierId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'eventCategory', 'price', 'duration', 'description',
+              'inclusions', 'addons', 'packageImages', 'customQuoteEnabled',
+              'isActive', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(packageId) && (
+        existing().ownerUid == request.auth.uid || isAdmin()
       );
     }
 
@@ -483,6 +678,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientUid == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.supplierId == incoming().supplierId &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == false &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed' &&
         getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.reviewed == true;
@@ -601,6 +797,14 @@ service cloud.firestore {
       allow create: if isVerifiedUser() && isValidId(applicationId) &&
         isValidSupplierApplication(incoming()) &&
         incoming().applicantUid == request.auth.uid &&
+        'businessLogo' in incoming() &&
+        incoming().businessLogo is string &&
+        incoming().businessLogo.size() >= 10 &&
+        incoming().businessLogo.size() <= 450000 &&
+        'coverPhoto' in incoming() &&
+        incoming().coverPhoto is string &&
+        incoming().coverPhoto.size() >= 10 &&
+        incoming().coverPhoto.size() <= 450000 &&
         incoming().status == 'Pending' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;

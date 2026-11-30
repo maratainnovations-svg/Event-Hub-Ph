@@ -170,4 +170,32 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenCase[] = [
     },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 18,
+    name: 'Supplier Rating & Featured Status Tampering Blocked',
+    collectionPath: 'suppliers/sup_owner_1',
+    operation: 'update',
+    actor: 'client_a',
+    payload: { rating: 5.0, reviewCount: 120, isFeatured: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 19,
+    name: 'Unauthorized Supplier Package Creation Blocked',
+    collectionPath: 'supplierPackages/pkg_spoof_1',
+    operation: 'create',
+    actor: 'client_b',
+    payload: {
+      id: 'pkg_spoof_1',
+      supplierId: 'sup_owner_1',
+      ownerUid: 'client_b',
+      name: 'Fake Package',
+      eventCategory: 'Weddings',
+      price: 5000,
+      description: 'Unauthorized create',
+      isActive: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
 ];
+

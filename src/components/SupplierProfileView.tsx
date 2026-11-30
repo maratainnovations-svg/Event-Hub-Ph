@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calendar,
   CalendarCheck2,
   Check,
   CheckCircle2,
@@ -10,24 +9,37 @@ import {
   Expand,
   Flag,
   Heart,
+  Images,
   MessageSquare,
-  Play,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
 import {
   formatPhp,
   getMaxBookingsPerDay,
+  getSatisfactionStats,
   getSupplierCompletedBookings,
+  getSupplierEventCategories,
   getSupplierJoinedLabel,
   SAMPLE_SUPPLIER_REVIEWS,
 } from '../data/suppliers';
-import type { Booking, IdStatus, Review, Supplier, SupplierMediaItem } from '../types';
+import type {
+  Booking,
+  EventCategory,
+  IdStatus,
+  Review,
+  Supplier,
+  SupplierMediaItem,
+  SupplierPackage,
+} from '../types';
 import { getSupplierResponseStats } from '../utils/formatTime';
 import { triggerHaptic } from '../utils/haptics';
+import { RecentWorksGalleryModal } from './RecentWorksGalleryModal';
 import { SpringSheet } from './SpringSheet';
+import { SupplierLogoAvatar } from './SupplierLogoAvatar';
 
 interface SupplierProfileViewProps {
   supplier: Supplier;
@@ -36,6 +48,7 @@ interface SupplierProfileViewProps {
   reviewCount: number;
   reviews: Review[];
   mediaItems: SupplierMediaItem[];
+  mediaLoading?: boolean;
   existingBookings?: Booking[];
   preferredDateIso?: string;
   isIdVerified?: boolean;
@@ -49,16 +62,18 @@ interface SupplierProfileViewProps {
     initialPkgIndex?: number,
     initialEventDate?: string
   ) => void;
-  onOpenChat: (supplierId: string) => void;
+  onOpenChat: (supplierId: string, initialDraft?: string) => void;
   onOpenIdVerification?: () => void;
   onReportSupplier: (supplier: Supplier) => void;
+  onEnsureMediaLoaded?: (supplierId: string) => void;
 }
 
 interface GallerySlide {
   id: string;
-  mediaType: 'image' | 'video';
+  mediaType: 'image';
   src: string;
   caption: string;
+  eventCategory?: EventCategory;
 }
 
 export function SupplierProfileView({
@@ -68,6 +83,7 @@ export function SupplierProfileView({
   reviewCount,
   reviews,
   mediaItems,
+  mediaLoading = false,
   existingBookings = [],
   preferredDateIso,
   isIdVerified = true,
@@ -80,14 +96,21 @@ export function SupplierProfileView({
   onOpenChat,
   onOpenIdVerification,
   onReportSupplier,
+  onEnsureMediaLoaded,
 }: SupplierProfileViewProps) {
   const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
   const [loadedSlides, setLoadedSlides] = useState<Record<string, boolean>>({});
   const [loadedLightboxSrc, setLoadedLightboxSrc] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [recentWorksOpen, setRecentWorksOpen] = useState(false);
   const [packageSheetOpen, setPackageSheetOpen] = useState(false);
   const [selectedPkgIndex, setSelectedPkgIndex] = useState(0);
+  const [detailPkgEntry, setDetailPkgEntry] = useState<{
+    pkg: SupplierPackage;
+    originalIndex: number;
+  } | null>(null);
+  const [selectedEventTab, setSelectedEventTab] = useState<'All' | EventCategory>('All');
   const [pickedPreviewDateIso, setPickedPreviewDateIso] = useState<string | undefined>(preferredDateIso);
   const galleryRef = useRef<HTMLDivElement>(null);
 
@@ -97,71 +120,58 @@ export function SupplierProfileView({
     () => getSupplierCompletedBookings(supplier, existingBookings),
     [existingBookings, supplier]
   );
+
+  const satisfaction = useMemo(
+    () =>
+      getSatisfactionStats(
+        rating,
+        reviewCount,
+        reviews,
+        supplier.ownerUid === 'system'
+      ),
+    [rating, reviewCount, reviews, supplier.ownerUid]
+  );
+
+  const supplierEventCategories = useMemo(
+    () => getSupplierEventCategories(supplier),
+    [supplier]
+  );
+
+  useEffect(() => {
+    setSelectedEventTab('All');
+    setActiveSlide(0);
+    setRecentWorksOpen(false);
+    onEnsureMediaLoaded?.(supplier.id);
+  }, [supplier.id, onEnsureMediaLoaded]);
+
+  const recentWorksPhotos = useMemo(() => {
+    return mediaItems.filter(
+      (m) =>
+        m.supplierId === supplier.id &&
+        m.kind === 'recentWork' &&
+        m.mediaType === 'image'
+    );
+  }, [mediaItems, supplier.id]);
+
+  const activePackageEntries = useMemo(() => {
+    return supplier.packages
+      .map((pkg, originalIndex) => ({ pkg, originalIndex }))
+      .filter(({ pkg }) => pkg.isActive !== false);
+  }, [supplier.packages]);
+
+  const filteredPackageEntries = useMemo(() => {
+    if (selectedEventTab === 'All') return activePackageEntries;
+    return activePackageEntries.filter(
+      ({ pkg }) => pkg.eventCategory === selectedEventTab
+    );
+  }, [activePackageEntries, selectedEventTab]);
+
   const displayReviews = useMemo(() => {
     const sample = SAMPLE_SUPPLIER_REVIEWS[supplier.id] || [];
     if (reviews.length === 0) return sample;
     const liveIds = new Set(reviews.map((r) => r.id));
     return [...reviews, ...sample.filter((s) => !liveIds.has(s.id))];
   }, [reviews, supplier.id]);
-
-  const upcomingAvailability = useMemo(() => {
-    const blockedSet = new Set(supplier.blockedDates || []);
-    const counts = new Map<string, number>();
-    for (const b of existingBookings) {
-      if (b.supplierId === supplier.id && (b.status === 'Pending' || b.status === 'Confirmed')) {
-        counts.set(b.eventDate, (counts.get(b.eventDate) || 0) + 1);
-      }
-    }
-    const maxPerDay = getMaxBookingsPerDay(supplier);
-    const today = new Date();
-    const list: { iso: string; dayLabel: string; monthDay: string; open: boolean; isPreferred: boolean }[] = [];
-
-    const checkDate = (d: Date, isPreferred = false) => {
-      const y = d.getFullYear();
-      const m = d.getMonth();
-      const day = d.getDate();
-      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      const legacyCount = y === 2026 && m === 11 && supplier.bookedDays.includes(day) ? 1 : 0;
-      const activeCount = counts.get(label) || 0;
-      const total = activeCount + (activeCount === 0 ? legacyCount : 0);
-      const open = !blockedSet.has(iso) && total < maxPerDay;
-      return {
-        iso,
-        dayLabel: d.toLocaleDateString('en-US', { weekday: 'short' }),
-        monthDay: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        open,
-        isPreferred,
-      };
-    };
-
-    const seen = new Set<string>();
-    if (preferredDateIso) {
-      const parts = preferredDateIso.split('-').map(Number);
-      if (parts.length === 3 && !parts.some((n) => Number.isNaN(n))) {
-        const prefDate = new Date(parts[0], parts[1] - 1, parts[2]);
-        const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-        if (prefDate >= todayStart) {
-          const entry = checkDate(prefDate, true);
-          seen.add(entry.iso);
-          list.push(entry);
-        }
-      }
-    }
-
-    for (let offset = 0; offset < 14; offset++) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-      const entry = checkDate(d, false);
-      if (!seen.has(entry.iso)) {
-        seen.add(entry.iso);
-        list.push(entry);
-      }
-    }
-    return list;
-  }, [existingBookings, preferredDateIso, supplier]);
-
-  const openDatesCount = upcomingAvailability.filter((d) => d.open).length;
-  const nextOpenDate = upcomingAvailability.find((d) => d.open);
 
   const initials = supplier.name
     .split(' ')
@@ -171,26 +181,67 @@ export function SupplierProfileView({
 
   const slides: GallerySlide[] = useMemo(() => {
     const list: GallerySlide[] = [];
-    if (supplier.imageUrl) {
+    const coverSrc = supplier.coverPhoto || supplier.imageUrl;
+    if (coverSrc) {
       list.push({
         id: `hero-${supplier.id}`,
         mediaType: 'image',
-        src: supplier.imageUrl,
-        caption: `${supplier.name} · Showcase`,
+        src: coverSrc,
+        caption: `${supplier.name} · Cover Showcase`,
       });
     }
-    const supplierMedia = mediaItems.filter((m) => m.supplierId === supplier.id);
+
+    const supplierMedia = mediaItems
+      .filter(
+        (m) =>
+          m.supplierId === supplier.id &&
+          m.mediaType === 'image' &&
+          m.kind !== 'recentWork'
+      )
+      .slice()
+      .sort((a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999));
+
     for (const m of supplierMedia) {
-      const pkgName = supplier.packages[m.packageIndex]?.name || 'Portfolio';
+      const linkedPkg = supplier.packages[m.packageIndex];
+      const itemEventCat = m.eventCategory || linkedPkg?.eventCategory;
+      if (selectedEventTab !== 'All' && itemEventCat && itemEventCat !== selectedEventTab) {
+        continue;
+      }
       list.push({
         id: m.id,
-        mediaType: m.mediaType,
+        mediaType: 'image',
         src: m.dataUrl,
-        caption: m.label || pkgName,
+        caption: m.imageDescription || m.label || linkedPkg?.name || 'Portfolio',
+        eventCategory: itemEventCat,
       });
     }
+
+    // Include uploaded package sample photos for the active filter if not already present
+    for (const { pkg } of filteredPackageEntries) {
+      for (let i = 0; i < (pkg.packageImages || []).length; i++) {
+        const src = pkg.packageImages![i];
+        if (!src) continue;
+        list.push({
+          id: `pkg-img-${pkg.id || pkg.name}-${i}`,
+          mediaType: 'image',
+          src,
+          caption: `${pkg.name} · Sample ${i + 1}`,
+          eventCategory: pkg.eventCategory,
+        });
+      }
+    }
+
     return list;
-  }, [mediaItems, supplier.id, supplier.imageUrl, supplier.name, supplier.packages]);
+  }, [
+    mediaItems,
+    supplier.id,
+    supplier.coverPhoto,
+    supplier.imageUrl,
+    supplier.name,
+    supplier.packages,
+    selectedEventTab,
+    filteredPackageEntries,
+  ]);
 
   const scrollToSlide = (idx: number) => {
     const bounded = Math.max(0, Math.min(slides.length - 1, idx));
@@ -227,17 +278,32 @@ export function SupplierProfileView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxIndex, slides.length]);
 
-  const openPackagePicker = (preselectIdx = 0, dateIso?: string) => {
+  const openPackagePicker = (preselectIdx?: number, dateIso?: string) => {
     triggerHaptic(8);
-    setSelectedPkgIndex(
-      preselectIdx >= 0 && preselectIdx < supplier.packages.length ? preselectIdx : 0
-    );
+    const fallbackIdx = activePackageEntries[0]?.originalIndex ?? 0;
+    const targetIdx =
+      preselectIdx !== undefined &&
+      preselectIdx >= 0 &&
+      preselectIdx < supplier.packages.length &&
+      supplier.packages[preselectIdx]?.isActive !== false
+        ? preselectIdx
+        : fallbackIdx;
+    setSelectedPkgIndex(targetIdx);
     setPickedPreviewDateIso(dateIso ?? preferredDateIso);
     setPackageSheetOpen(true);
   };
 
-  const selectedPackage = supplier.packages[selectedPkgIndex] ?? supplier.packages[0];
+  const selectedPackage = supplier.packages[selectedPkgIndex] ?? activePackageEntries[0]?.pkg ?? supplier.packages[0];
   const selectedDeposit = selectedPackage ? Math.round(selectedPackage.price * 0.05) : 0;
+
+  const handleRequestQuoteForPackage = (pkg: SupplierPackage) => {
+    triggerHaptic(8);
+    setDetailPkgEntry(null);
+    const quoteDraft = `Hi ${supplier.name}! I'd like to request a custom quote based on your "${pkg.name}" package${
+      pkg.eventCategory ? ` for my ${pkg.eventCategory} event` : ''
+    }.`;
+    onOpenChat(supplier.id, quoteDraft);
+  };
 
   return (
     <div className="space-y-5 pb-24">
@@ -275,8 +341,9 @@ export function SupplierProfileView({
 
       <div className="space-y-6">
         <div className="space-y-5">
+          {/* Portfolio Hero Carousel + Supplier Branding Header Card */}
           <div className="rounded-2xl overflow-hidden border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] shadow-lg shadow-black/15">
-            <div className="relative aspect-[16/10] w-full bg-[var(--eh-bg)] group">
+            <div className="relative aspect-[16/9.5] w-full bg-[var(--eh-bg)] group">
               {slides.length > 0 ? (
                 <>
                   <div
@@ -297,21 +364,7 @@ export function SupplierProfileView({
                           aria-label={`View ${slide.caption} fullscreen`}
                           className="relative w-full h-full shrink-0 snap-center cursor-zoom-in focus:outline-none"
                         >
-                          {slide.mediaType === 'video' ? (
-                            <>
-                              <video
-                                src={slide.src}
-                                muted
-                                playsInline
-                                className="w-full h-full object-cover"
-                              />
-                              <span className="absolute inset-0 flex items-center justify-center bg-black/25 text-white">
-                                <span className="w-14 h-14 rounded-full bg-black/55 backdrop-blur-sm flex items-center justify-center">
-                                  <Play className="w-6 h-6 fill-current ml-0.5" />
-                                </span>
-                              </span>
-                            </>
-                          ) : !hasFailed ? (
+                          {!hasFailed ? (
                             <>
                               {!loadedSlides[slide.id] && (
                                 <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
@@ -349,7 +402,6 @@ export function SupplierProfileView({
                     })}
                   </div>
 
-                  {/* Carousel tap arrows */}
                   {slides.length > 1 && (
                     <>
                       <button
@@ -373,7 +425,6 @@ export function SupplierProfileView({
                     </>
                   )}
 
-                  {/* Counter + Tap-to-zoom indicator */}
                   <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#141210]/70 backdrop-blur-sm text-[#FAF7F2] text-xs font-medium tabular-nums px-2.5 py-1">
                       <Expand className="w-3 h-3" />
@@ -397,37 +448,99 @@ export function SupplierProfileView({
               )}
             </div>
 
-            <div className="p-4 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <h1 className="text-2xl font-bold text-[var(--eh-ink)]">
+            <div className="p-4 space-y-4">
+              {/* Branding Header: Business Logo + Name + Verified Badge */}
+              <div className="flex items-start gap-3.5">
+                <SupplierLogoAvatar
+                  supplier={supplier}
+                  sizeClass="w-16 h-16"
+                  roundedClass="rounded-2xl"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h1 className="text-xl font-bold text-[var(--eh-ink)] leading-snug">
                     {supplier.name}
                   </h1>
-                  {supplier.isActive && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--eh-ok)]/30 bg-[var(--eh-ok)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--eh-ok)]">
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                      <span>Verified on EventHub PH</span>
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {supplier.isActive && (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--eh-ok)]/30 bg-[var(--eh-ok)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--eh-ok)]">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                        <span>Verified on EventHub PH</span>
+                      </span>
+                    )}
+                    {supplier.isFeatured && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--eh-brand)]/10 border border-[var(--eh-brand)]/25 px-2 py-0.5 text-[11px] font-semibold text-[var(--eh-brand)]">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span>Featured Partner</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--eh-mute)]">
+                    {supplier.categories} · {supplier.city}
+                  </p>
                 </div>
-                {!hidePricing && (
-                  <span className="text-lg font-bold font-display tabular-nums text-[var(--eh-brand)] shrink-0">
-                    {formatPhp(supplier.packages[0]?.price ?? 0)}
-                  </span>
-                )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--eh-mute)]">
-                <span>{supplier.categories}</span>
-                <span aria-hidden="true">·</span>
-                <span>{supplier.city}</span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 tabular-nums text-[var(--eh-ink)] font-medium">
-                  <Star className="w-4 h-4 text-[var(--eh-sun)] fill-[var(--eh-sun)]" />
-                  <span>{rating.toFixed(1)}</span>
-                  <span className="text-[var(--eh-mute)] font-normal">({reviewCount})</span>
+
+              <p className="text-[14px] text-[var(--eh-ink)] leading-relaxed">{supplier.bio}</p>
+
+              {/* Client Satisfaction Rating System Metrics */}
+              <div
+                aria-label="Client satisfaction metrics"
+                className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/75 p-3 text-center"
+              >
+                <div className="space-y-0.5 px-1">
+                  <p
+                    className={`text-sm font-bold tabular-nums leading-tight ${
+                      satisfaction.isNewSupplier ? 'text-sky-600 dark:text-sky-400' : 'text-[var(--eh-ok)]'
+                    }`}
+                  >
+                    {satisfaction.isNewSupplier ? 'New Supplier' : `${satisfaction.percentage}%`}
+                  </p>
+                  <p className="text-[10px] text-[var(--eh-mute)] font-medium">
+                    Client Satisfaction
+                  </p>
+                </div>
+                <div className="space-y-0.5 px-1 border-x border-[var(--eh-line)]">
+                  <p className="text-sm font-bold tabular-nums text-[var(--eh-ink)] inline-flex items-center justify-center gap-1 leading-tight">
+                    <Star className="w-3.5 h-3.5 text-[var(--eh-sun)] fill-[var(--eh-sun)] shrink-0" />
+                    <span>{rating.toFixed(1)}/5</span>
+                  </p>
+                  <p className="text-[10px] text-[var(--eh-mute)] font-medium">
+                    Average Rating
+                  </p>
+                </div>
+                <div className="space-y-0.5 px-1">
+                  <p className="text-sm font-bold tabular-nums text-[var(--eh-ink)] leading-tight">
+                    {satisfaction.verifiedCount}
+                  </p>
+                  <p className="text-[10px] text-[var(--eh-mute)] font-medium">
+                    Verified Reviews
+                  </p>
+                </div>
+              </div>
+
+              {/* Clean, noticeable "See Recent Works" trigger */}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(8);
+                  onEnsureMediaLoaded?.(supplier.id);
+                  setRecentWorksOpen(true);
+                }}
+                className="w-full min-h-[46px] rounded-xl border border-[var(--eh-brand)]/35 bg-[var(--eh-brand)]/10 hover:bg-[var(--eh-brand)] text-[var(--eh-brand)] hover:text-white px-4 py-2.5 flex items-center justify-between gap-3 text-sm font-semibold transition-colors active:scale-[0.99] cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Images className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                  <span>See Recent Works</span>
                 </span>
-              </div>
-              <p className="text-[15px] text-[var(--eh-ink)] leading-relaxed">{supplier.bio}</p>
+                <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums opacity-90">
+                  <span>
+                    {recentWorksPhotos.length > 0
+                      ? `${recentWorksPhotos.length} ${recentWorksPhotos.length === 1 ? 'photo' : 'photos'}`
+                      : 'View gallery'}
+                  </span>
+                  <ChevronRight className="w-4 h-4" />
+                </span>
+              </button>
 
               {/* Trust & Credentials */}
               <div className="rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/65 p-3 grid grid-cols-1 gap-2 text-xs">
@@ -501,133 +614,193 @@ export function SupplierProfileView({
             </div>
           )}
 
-          {/* Next Open Dates Preview */}
-          {!hidePricing && (
-            <section className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className="w-4 h-4 text-[var(--eh-brand)] shrink-0" />
-                  <h2 className="text-sm font-bold text-[var(--eh-ink)] truncate">
-                    Availability preview
-                  </h2>
-                </div>
-                <span className="text-[11px] font-medium text-[var(--eh-mute)] shrink-0 tabular-nums">
-                  {nextOpenDate
-                    ? `Next open ${nextOpenDate.monthDay} · ${openDatesCount}/${upcomingAvailability.length}`
-                    : 'Check calendar'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                {upcomingAvailability.map((slot) => (
-                  <button
-                    key={slot.iso}
-                    type="button"
-                    disabled={!slot.open}
-                    onClick={() => openPackagePicker(0, slot.iso)}
-                    className={`min-h-[54px] min-w-[68px] px-2.5 py-1.5 rounded-xl border flex flex-col items-center justify-center text-center shrink-0 transition-all ${
-                      !slot.open
-                        ? 'opacity-40 line-through border-[var(--eh-line)] bg-[var(--eh-bg)]/50 text-[var(--eh-mute)] cursor-not-allowed'
-                        : slot.isPreferred
-                        ? 'border-[var(--eh-brand)] bg-[var(--eh-brand)]/15 text-[var(--eh-brand)] font-semibold cursor-pointer active:scale-95'
-                        : 'border-[var(--eh-glass-border)] bg-[var(--eh-bg)]/70 text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer active:scale-95'
-                    }`}
-                  >
-                    <span className="text-[10px] uppercase tracking-wide text-[var(--eh-mute)]">
-                      {slot.isPreferred ? 'Target' : slot.dayLabel}
-                    </span>
-                    <span className="text-xs font-bold tabular-nums">{slot.monthDay}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Packages */}
+          {/* Dynamic Event Category Filter Tabs + Packages */}
           <section className="space-y-3">
             <div>
-              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Packages</h2>
-              <p className="text-sm text-[var(--eh-mute)]">
+              <h2 className="text-xl font-bold text-[var(--eh-ink)]">Event Packages</h2>
+              <p className="text-xs text-[var(--eh-mute)] mt-0.5">
                 {hidePricing
                   ? 'Competitor pricing is hidden for supplier accounts. Ratings, reviews, and inclusions remain visible.'
-                  : 'Every booking needs a 5% reservation deposit. Tap a package to select and book.'}
+                  : 'Explore packages tailored by event type. Every booking needs a 5% reservation deposit.'}
               </p>
             </div>
 
+            {/* Only categories offered by this supplier */}
+            {supplierEventCategories.length > 0 && (
+              <div
+                role="tablist"
+                aria-label="Filter supplier portfolio and packages by event category"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedEventTab === 'All'}
+                  onClick={() => {
+                    triggerHaptic(4);
+                    setSelectedEventTab('All');
+                    scrollToSlide(0);
+                  }}
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    selectedEventTab === 'All'
+                      ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
+                      : 'bg-[var(--eh-card)] text-[var(--eh-ink)] border-[var(--eh-line)] hover:border-[var(--eh-brand)]'
+                  }`}
+                >
+                  All ({activePackageEntries.length})
+                </button>
+                {supplierEventCategories.map((cat) => {
+                  const countForCat = activePackageEntries.filter(
+                    ({ pkg }) => pkg.eventCategory === cat
+                  ).length;
+                  const active = selectedEventTab === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        triggerHaptic(4);
+                        setSelectedEventTab(cat);
+                        scrollToSlide(0);
+                      }}
+                      className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--eh-brand)] text-white border-[var(--eh-brand)]'
+                          : 'bg-[var(--eh-card)] text-[var(--eh-ink)] border-[var(--eh-line)] hover:border-[var(--eh-brand)]'
+                      }`}
+                    >
+                      {cat}
+                      {countForCat > 0 ? ` (${countForCat})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="space-y-3">
-              {supplier.packages.map((pkg, idx) => {
-                const pkgMedia = mediaItems.filter(
-                  (m) => m.supplierId === supplier.id && m.packageIndex === idx
-                );
-                const pkgDeposit = Math.round(pkg.price * 0.05);
-                return (
-                  <div
-                    key={`${pkg.name}-${idx}`}
-                    className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 hover:border-[var(--eh-glass-border-hover)] transition-all shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="text-base font-bold text-[var(--eh-ink)]">{pkg.name}</h3>
-                        <p className="text-sm text-[var(--eh-mute)] mt-0.5">{pkg.description}</p>
-                        {!hidePricing && (
-                          <p className="text-xs text-[var(--eh-mute)] mt-1 tabular-nums">
-                            5% reservation deposit: {formatPhp(pkgDeposit)}
+              {filteredPackageEntries.length > 0 ? (
+                filteredPackageEntries.map(({ pkg, originalIndex }) => {
+                  const pkgMedia = mediaItems.filter(
+                    (m) => m.supplierId === supplier.id && m.packageIndex === originalIndex
+                  );
+                  const previewThumb =
+                    pkg.packageImages?.[0] ||
+                    (pkgMedia[0]?.mediaType === 'image' ? pkgMedia[0].dataUrl : undefined);
+                  const pkgDeposit = Math.round(pkg.price * 0.05);
+                  const inclusionsPreview =
+                    pkg.inclusions && pkg.inclusions.length > 0 ? pkg.inclusions.slice(0, 3) : [];
+
+                  return (
+                    <div
+                      key={pkg.id || `${pkg.name}-${originalIndex}`}
+                      className="rounded-2xl border border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 backdrop-blur-[16px] p-4 space-y-3 hover:border-[var(--eh-glass-border-hover)] transition-all shadow-sm"
+                    >
+                      <div className="flex items-start gap-3">
+                        {previewThumb && (
+                          <img
+                            src={previewThumb}
+                            alt={pkg.name}
+                            referrerPolicy="no-referrer"
+                            className="w-16 h-16 rounded-xl object-cover border border-[var(--eh-line)] shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h3 className="text-base font-bold text-[var(--eh-ink)]">{pkg.name}</h3>
+                            {pkg.eventCategory && (
+                              <span className="px-2 py-0.5 rounded-md bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] text-[10px] font-semibold">
+                                {pkg.eventCategory}
+                              </span>
+                            )}
+                          </div>
+                          {pkg.duration && (
+                            <p className="text-[11px] font-medium text-[var(--eh-mute)] flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>{pkg.duration}</span>
+                            </p>
+                          )}
+                          <p className="text-xs text-[var(--eh-mute)] leading-relaxed">
+                            {pkg.description}
                           </p>
+                        </div>
+
+                        {!hidePricing && (
+                          <div className="text-right shrink-0">
+                            <span className="block text-base font-bold tabular-nums text-[var(--eh-ink)]">
+                              {formatPhp(pkg.price)}
+                            </span>
+                            <span className="block text-[10px] text-[var(--eh-brand)] font-semibold tabular-nums mt-0.5">
+                              {formatPhp(pkgDeposit)} deposit
+                            </span>
+                          </div>
                         )}
                       </div>
-                      {!hidePricing && (
-                        <div className="text-right shrink-0 space-y-1.5">
-                          <span className="block text-base font-bold tabular-nums text-[var(--eh-ink)]">
-                            {formatPhp(pkg.price)}
-                          </span>
+
+                      {inclusionsPreview.length > 0 && (
+                        <ul className="space-y-1 rounded-xl bg-[var(--eh-bg)]/60 border border-[var(--eh-line)] p-2.5 text-xs text-[var(--eh-ink)]">
+                          {inclusionsPreview.map((inc, i) => (
+                            <li key={i} className="flex items-start gap-1.5">
+                              <Check className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0 mt-0.5" />
+                              <span>{inc}</span>
+                            </li>
+                          ))}
+                          {pkg.inclusions && pkg.inclusions.length > 3 && (
+                            <li className="text-[11px] text-[var(--eh-mute)] pl-5">
+                              +{pkg.inclusions.length - 3} more inclusions
+                            </li>
+                          )}
+                        </ul>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic(6);
+                            setDetailPkgEntry({ pkg, originalIndex });
+                          }}
+                          className="flex-1 min-h-[42px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-xs font-semibold text-[var(--eh-ink)] hover:border-[var(--eh-brand)] cursor-pointer transition-colors"
+                        >
+                          View Details
+                        </button>
+                        {!hidePricing && (
                           <button
                             type="button"
-                            onClick={() => openPackagePicker(idx)}
-                            className="min-h-[44px] rounded-xl border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white text-xs font-semibold px-4 py-2 active:scale-[0.95] transition-all duration-150 ease-out cursor-pointer"
+                            onClick={() => openPackagePicker(originalIndex)}
+                            className="flex-1 min-h-[42px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
                           >
-                            Select
+                            Book Now
                           </button>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
 
-                    {/* Portfolio thumbnail strip (shown when supplier has uploaded media) */}
-                    {pkgMedia.length > 0 && (
-                      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                        {pkgMedia.map((m) => {
-                          const slideIdx = slides.findIndex((s) => s.id === m.id);
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => {
-                                if (slideIdx >= 0) {
-                                  triggerHaptic(6);
-                                  setLightboxIndex(slideIdx);
-                                }
-                              }}
-                              aria-label={`Open ${pkg.name} media`}
-                              className="w-20 h-20 rounded-xl overflow-hidden border border-[var(--eh-glass-border)] shrink-0 relative bg-[var(--eh-bg)] cursor-zoom-in active:scale-95 transition-transform"
-                            >
-                              {m.mediaType === 'video' ? (
-                                <>
-                                  <video
-                                    src={m.dataUrl}
-                                    muted
-                                    playsInline
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
-                                    <Play className="w-5 h-5 fill-current" />
-                                  </span>
-                                </>
-                              ) : (
+                      {pkgMedia.length > 0 && (
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          {pkgMedia.map((m) => {
+                            const slideIdx = slides.findIndex((s) => s.id === m.id);
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  if (slideIdx >= 0) {
+                                    triggerHaptic(6);
+                                    setLightboxIndex(slideIdx);
+                                  }
+                                }}
+                                aria-label={`Open ${pkg.name} media`}
+                                className="w-20 h-20 rounded-xl overflow-hidden border border-[var(--eh-glass-border)] shrink-0 relative bg-[var(--eh-bg)] cursor-zoom-in active:scale-95 transition-transform"
+                              >
                                 <>
                                   {!loadedSlides[m.id] && (
                                     <div aria-hidden="true" className="absolute inset-0 eh-shimmer" />
                                   )}
                                   <img
-                                    src={m.dataUrl}
+                                    src={m.thumbnailUrl || m.dataUrl}
                                     alt={`${pkg.name} sample`}
+                                    loading="lazy"
                                     referrerPolicy="no-referrer"
                                     onLoad={() =>
                                       setLoadedSlides((prev) => ({ ...prev, [m.id]: true }))
@@ -640,15 +813,33 @@ export function SupplierProfileView({
                                     }`}
                                   />
                                 </>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="rounded-2xl border border-[var(--eh-line)] bg-[var(--eh-card)]/70 p-5 text-center space-y-2">
+                  <p className="text-xs text-[var(--eh-mute)]">
+                    No standalone packages tagged under {selectedEventTab} yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenChat(
+                        supplier.id,
+                        `Hi ${supplier.name}! Do you offer custom packages for a ${selectedEventTab} celebration?`
+                      )
+                    }
+                    className="min-h-[40px] px-4 rounded-xl border border-[var(--eh-brand)] text-xs font-semibold text-[var(--eh-brand)] hover:bg-[var(--eh-brand)] hover:text-white cursor-pointer transition-colors"
+                  >
+                    Request a {selectedEventTab} Quote
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 
@@ -658,9 +849,9 @@ export function SupplierProfileView({
               <h2 className="text-xl font-bold text-[var(--eh-ink)]">Client Reviews</h2>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--eh-ink)] tabular-nums">
                 <Star className="w-3.5 h-3.5 text-[var(--eh-sun)] fill-[var(--eh-sun)] shrink-0" />
-                <span>{rating.toFixed(1)}</span>
+                <span>{rating.toFixed(1)}/5</span>
                 <span className="text-[var(--eh-mute)] font-normal">
-                  ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
+                  ({satisfaction.verifiedCount} verified)
                 </span>
               </span>
             </div>
@@ -690,9 +881,9 @@ export function SupplierProfileView({
                     ))}
                   </div>
                   <p className="text-xs font-medium text-[var(--eh-ink)] mt-1">
-                    {reviewCount > 0
-                      ? `Based on ${reviewCount} verified ${reviewCount === 1 ? 'event' : 'events'}`
-                      : 'Verified new supplier on EventHub PH'}
+                    {satisfaction.isNewSupplier
+                      ? 'New Supplier · Building verified reviews'
+                      : `${satisfaction.percentage}% client satisfaction · ${satisfaction.verifiedCount} verified reviews`}
                   </p>
                 </div>
               </div>
@@ -789,7 +980,7 @@ export function SupplierProfileView({
         {!hidePricing && (
           <button
             type="button"
-            onClick={() => openPackagePicker(0)}
+            onClick={() => openPackagePicker()}
             className="flex-1 min-h-[48px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 active:scale-[0.97] active:brightness-95 transition-all duration-150 ease-out shadow-sm shadow-[var(--eh-brand)]/20 cursor-pointer"
           >
             Select Package & Book
@@ -797,7 +988,121 @@ export function SupplierProfileView({
         )}
       </div>
 
-      {/* Shopee-Style Package Variation Drawer (SpringSheet) */}
+      {/* Package Details SpringSheet Modal */}
+      <SpringSheet
+        open={Boolean(detailPkgEntry)}
+        onClose={() => setDetailPkgEntry(null)}
+        title={detailPkgEntry ? detailPkgEntry.pkg.name : 'Package details'}
+      >
+        {detailPkgEntry && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--eh-line)]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SupplierLogoAvatar supplier={supplier} sizeClass="w-10 h-10" roundedClass="rounded-xl" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--eh-ink)] truncate">{supplier.name}</p>
+                  <p className="text-[11px] text-[var(--eh-mute)]">
+                    {detailPkgEntry.pkg.eventCategory || 'Event Package'}
+                    {detailPkgEntry.pkg.duration ? ` · ${detailPkgEntry.pkg.duration}` : ''}
+                  </p>
+                </div>
+              </div>
+              {!hidePricing && (
+                <div className="text-right shrink-0">
+                  <p className="text-base font-bold tabular-nums text-[var(--eh-ink)]">
+                    {formatPhp(detailPkgEntry.pkg.price)}
+                  </p>
+                  <p className="text-[11px] text-[var(--eh-brand)] font-semibold tabular-nums">
+                    {formatPhp(Math.round(detailPkgEntry.pkg.price * 0.05))} deposit
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {detailPkgEntry.pkg.packageImages && detailPkgEntry.pkg.packageImages.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {detailPkgEntry.pkg.packageImages.map((src, i) => (
+                  <img
+                    key={i}
+                    src={src}
+                    alt={`${detailPkgEntry.pkg.name} sample ${i + 1}`}
+                    className="w-36 h-24 rounded-xl object-cover border border-[var(--eh-line)] shrink-0"
+                  />
+                ))}
+              </div>
+            )}
+
+            <p className="text-sm text-[var(--eh-ink)] leading-relaxed">
+              {detailPkgEntry.pkg.description}
+            </p>
+
+            {detailPkgEntry.pkg.inclusions && detailPkgEntry.pkg.inclusions.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--eh-mute)]">
+                  Package Inclusions
+                </h4>
+                <ul className="space-y-1.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/70 p-3 text-xs text-[var(--eh-ink)]">
+                  {detailPkgEntry.pkg.inclusions.map((inc, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0 mt-0.5" />
+                      <span>{inc}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {detailPkgEntry.pkg.addons && detailPkgEntry.pkg.addons.length > 0 && !hidePricing && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--eh-mute)]">
+                  Optional Add-ons
+                </h4>
+                <div className="space-y-1.5 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/70 p-3 text-xs">
+                  {detailPkgEntry.pkg.addons.map((addon, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2 text-[var(--eh-ink)]">
+                      <span>{addon.name}</span>
+                      <span className="font-semibold tabular-nums">+{formatPhp(addon.price)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2.5 pt-2">
+              {!hidePricing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origIdx = detailPkgEntry.originalIndex;
+                    setDetailPkgEntry(null);
+                    if (!isIdVerified) {
+                      openPackagePicker(origIdx);
+                    } else {
+                      triggerHaptic(10);
+                      onStartBooking(supplier.id, origIdx, preferredDateIso);
+                    }
+                  }}
+                  className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 cursor-pointer shadow-sm"
+                >
+                  Book Now · {formatPhp(detailPkgEntry.pkg.price)}
+                </button>
+              )}
+
+              {detailPkgEntry.pkg.customQuoteEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => handleRequestQuoteForPackage(detailPkgEntry.pkg)}
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--eh-brand)] text-[var(--eh-brand)] hover:bg-[var(--eh-brand)]/10 font-semibold text-xs px-4 py-2 cursor-pointer"
+                >
+                  Request a Custom Quote
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </SpringSheet>
+
+      {/* Package Selector SpringSheet */}
       <SpringSheet
         open={packageSheetOpen && !hidePricing}
         onClose={() => setPackageSheetOpen(false)}
@@ -810,18 +1115,18 @@ export function SupplierProfileView({
           </div>
 
           <div className="space-y-2.5" role="radiogroup" aria-label="Packages">
-            {supplier.packages.map((pkg, idx) => {
-              const active = selectedPkgIndex === idx;
+            {activePackageEntries.map(({ pkg, originalIndex }) => {
+              const active = selectedPkgIndex === originalIndex;
               const deposit = Math.round(pkg.price * 0.05);
               return (
                 <button
-                  key={`${pkg.name}-${idx}`}
+                  key={pkg.id || `${pkg.name}-${originalIndex}`}
                   type="button"
                   role="radio"
                   aria-checked={active}
                   onClick={() => {
                     triggerHaptic(6);
-                    setSelectedPkgIndex(idx);
+                    setSelectedPkgIndex(originalIndex);
                   }}
                   className={`w-full text-left rounded-2xl border-2 p-3.5 transition-all active:scale-[0.99] cursor-pointer ${
                     active
@@ -842,6 +1147,11 @@ export function SupplierProfileView({
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-[var(--eh-ink)]">{pkg.name}</p>
+                        {pkg.eventCategory && (
+                          <p className="text-[11px] font-semibold text-[var(--eh-brand)]">
+                            {pkg.eventCategory}{pkg.duration ? ` · ${pkg.duration}` : ''}
+                          </p>
+                        )}
                         <p className="text-xs text-[var(--eh-mute)] mt-0.5 leading-relaxed">
                           {pkg.description}
                         </p>
@@ -931,35 +1241,25 @@ export function SupplierProfileView({
           </div>
 
           <div className="relative flex-1 flex items-center justify-center px-4 overflow-hidden">
-            {slides[lightboxIndex].mediaType === 'video' ? (
-              <video
-                src={slides[lightboxIndex].src}
-                controls
-                autoPlay
-                playsInline
-                className="max-w-full max-h-[78vh] rounded-xl"
-              />
-            ) : (
-              <>
-                {loadedLightboxSrc !== slides[lightboxIndex].src && (
-                  <div
-                    aria-hidden="true"
-                    className="w-full max-w-[380px] aspect-[16/10] rounded-xl eh-shimmer opacity-25"
-                  />
-                )}
-                <img
-                  src={slides[lightboxIndex].src}
-                  alt={slides[lightboxIndex].caption}
-                  referrerPolicy="no-referrer"
-                  onLoad={() => setLoadedLightboxSrc(slides[lightboxIndex].src)}
-                  className={`max-w-full max-h-[78vh] object-contain rounded-xl select-none transition-opacity duration-200 ${
-                    loadedLightboxSrc === slides[lightboxIndex].src
-                      ? 'opacity-100'
-                      : 'opacity-0 absolute'
-                  }`}
+            <>
+              {loadedLightboxSrc !== slides[lightboxIndex].src && (
+                <div
+                  aria-hidden="true"
+                  className="w-full max-w-[380px] aspect-[16/10] rounded-xl eh-shimmer opacity-25"
                 />
-              </>
-            )}
+              )}
+              <img
+                src={slides[lightboxIndex].src}
+                alt={slides[lightboxIndex].caption}
+                referrerPolicy="no-referrer"
+                onLoad={() => setLoadedLightboxSrc(slides[lightboxIndex].src)}
+                className={`max-w-full max-h-[78vh] object-contain rounded-xl select-none transition-opacity duration-200 ${
+                  loadedLightboxSrc === slides[lightboxIndex].src
+                    ? 'opacity-100'
+                    : 'opacity-0 absolute'
+                }`}
+              />
+            </>
 
             {slides.length > 1 && (
               <>
@@ -1004,6 +1304,15 @@ export function SupplierProfileView({
           </div>
         </div>
       )}
+
+      {/* Supplier Recent Works Gallery Modal (JPEG Photos Only, Customer Read-Only) */}
+      <RecentWorksGalleryModal
+        open={recentWorksOpen}
+        supplier={supplier}
+        photos={recentWorksPhotos}
+        loading={mediaLoading}
+        onClose={() => setRecentWorksOpen(false)}
+      />
     </div>
   );
 }

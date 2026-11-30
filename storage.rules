@@ -1,0 +1,59 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // User Identity Verification Selfies (private, owner or admin only)
+    match /verification-selfies/{userId}/{fileName} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        request.auth.token.email == 'maratainnovations@gmail.com' ||
+        request.auth.token.email == 'johnmichaelmarata021999@gmail.com'
+      );
+      allow create, update: if request.auth != null &&
+        request.auth.uid == userId &&
+        request.resource != null &&
+        request.resource.contentType == 'image/jpeg' &&
+        request.resource.size > 0 &&
+        request.resource.size <= 512000;
+      allow delete: if request.auth != null && (
+        request.auth.uid == userId ||
+        request.auth.token.email == 'maratainnovations@gmail.com' ||
+        request.auth.token.email == 'johnmichaelmarata021999@gmail.com'
+      );
+    }
+
+    // Supplier Recent Works JPEG photos (max 500 KB = 512,000 bytes, JPEG only)
+    match /suppliers/{supplierId}/recent-works/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        fileName.matches('.*\\.(jpg|jpeg|JPG|JPEG)$') &&
+        request.resource != null &&
+        request.resource.contentType == 'image/jpeg' &&
+        request.resource.size > 0 &&
+        request.resource.size <= 512000 &&
+        request.resource.metadata['ownerUid'] == request.auth.uid;
+      allow delete: if request.auth != null && (
+        (resource != null && resource.metadata['ownerUid'] == request.auth.uid) ||
+        request.auth.token.email == 'maratainnovations@gmail.com' ||
+        request.auth.token.email == 'johnmichaelmarata021999@gmail.com'
+      );
+    }
+
+    // Supplier business branding assets (logo & 16:9 cover)
+    match /suppliers/{supplierId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.resource != null &&
+        request.resource.contentType.matches('^image/(jpeg|png|webp)$') &&
+        request.resource.size > 0 &&
+        request.resource.size <= 512000;
+      allow delete: if request.auth != null;
+    }
+  }
+}

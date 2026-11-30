@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { CheckCircle2, Mail } from 'lucide-react';
+import { useState, type ChangeEvent } from 'react';
+import { CheckCircle2, ImagePlus, Mail, Upload } from 'lucide-react';
 import { CATEGORIES, PENINSULA_LOCATIONS } from '../data/suppliers';
 import type { SupplierApplication } from '../types';
 import { triggerHaptic } from '../utils/haptics';
+import { compressCoverPhotoFile, processBusinessLogoFile } from '../utils/imageCompress';
+import { uploadSupplierAsset } from '../utils/storageUpload';
 import { SpringSheet } from './SpringSheet';
 
 interface SupplierPortalSheetProps {
   open: boolean;
+  applicantUid?: string;
   userEmail?: string;
   myApplication: SupplierApplication | null;
   canSignInToApp: boolean;
@@ -17,6 +20,8 @@ interface SupplierPortalSheetProps {
     city: string;
     email: string;
     phone: string;
+    businessLogo: string;
+    coverPhoto: string;
   }) => Promise<void>;
   onRequireAuthForApply: () => void;
   onEnterSupplierDashboard: (previewOnly: boolean) => void;
@@ -26,6 +31,7 @@ interface SupplierPortalSheetProps {
 
 export function SupplierPortalSheet({
   open,
+  applicantUid,
   userEmail,
   myApplication,
   canSignInToApp,
@@ -42,8 +48,59 @@ export function SupplierPortalSheet({
   const [city, setCity] = useState('');
   const [email, setEmail] = useState(userEmail || '');
   const [phone, setPhone] = useState('');
+  const [businessLogo, setBusinessLogo] = useState('');
+  const [coverPhoto, setCoverPhoto] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [formError, setFormError] = useState('');
   const [loginMessage, setLoginMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const handleLogoPick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError('');
+    setUploadingLogo(true);
+    try {
+      const processed = await processBusinessLogoFile(file, 512, 220000);
+      const uploaded = await uploadSupplierAsset(
+        `applications/${applicantUid || 'anon'}/logo_${Date.now()}.${processed.ext}`,
+        processed.blob,
+        processed.dataUrl,
+        Boolean(applicantUid)
+      );
+      setBusinessLogo(uploaded.url);
+      triggerHaptic(6);
+    } catch (err: unknown) {
+      setFormError((err as { message?: string })?.message || 'Failed to upload business logo.');
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCoverPick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError('');
+    setUploadingCover(true);
+    try {
+      const compressed = await compressCoverPhotoFile(file, 1280, 240000);
+      const uploaded = await uploadSupplierAsset(
+        `applications/${applicantUid || 'anon'}/cover_${Date.now()}.jpg`,
+        compressed.blob,
+        compressed.dataUrl,
+        Boolean(applicantUid)
+      );
+      setCoverPhoto(uploaded.url);
+      triggerHaptic(6);
+    } catch (err: unknown) {
+      setFormError((err as { message?: string })?.message || 'Failed to upload cover photo.');
+    } finally {
+      setUploadingCover(false);
+      e.target.value = '';
+    }
+  };
 
   const mailtoHref = `mailto:johnmichaelmarata021999@gmail.com?subject=${encodeURIComponent(
     `EventHub PH supplier application: ${businessName}`
@@ -118,6 +175,7 @@ export function SupplierPortalSheet({
                   return;
                 }
                 setLoginMessage('');
+                setFormError('');
                 setView('reg');
               }}
               className="w-full min-h-[46px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] text-[var(--eh-ink)] font-semibold text-sm px-4 py-2.5 hover:opacity-85 active:scale-[0.98] transition-all cursor-pointer"
@@ -158,7 +216,19 @@ export function SupplierPortalSheet({
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!businessName.trim() || !phone.trim() || !city.trim()) return;
+            setFormError('');
+            if (!businessName.trim() || !phone.trim() || !city.trim()) {
+              setFormError('Please fill out your business name, city, and phone number.');
+              return;
+            }
+            if (!businessLogo) {
+              setFormError('Business Logo is required. Please upload your PNG, JPG, or WebP logo.');
+              return;
+            }
+            if (!coverPhoto) {
+              setFormError('Business Cover Photo (16:9) is required. Please upload a cover photo.');
+              return;
+            }
             triggerHaptic(10);
             setSubmitting(true);
             try {
@@ -168,8 +238,12 @@ export function SupplierPortalSheet({
                 city: city.trim(),
                 email: email.trim(),
                 phone: phone.trim(),
+                businessLogo,
+                coverPhoto,
               });
               setView('sent');
+            } catch (err: unknown) {
+              setFormError((err as { message?: string })?.message || 'Could not submit application.');
             } finally {
               setSubmitting(false);
             }
@@ -178,6 +252,13 @@ export function SupplierPortalSheet({
           <p className="text-sm text-[var(--eh-mute)]">
             An administrator reviews every application. You can sign in only after it’s approved.
           </p>
+
+          {formError && (
+            <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400 font-medium">
+              {formError}
+            </div>
+          )}
+
           <input
             required
             value={businessName}
@@ -229,12 +310,97 @@ export function SupplierPortalSheet({
             aria-label="Phone number"
             className="w-full min-h-[44px] rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)] px-3.5 py-2.5 text-sm text-[var(--eh-ink)]"
           />
+
+          {/* Required Business Logo */}
+          <div className="rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/70 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--eh-ink)]">Business Logo</span>
+              <span className="text-[11px] font-semibold text-[var(--eh-brand)]">Required</span>
+            </div>
+            <p className="text-[11px] text-[var(--eh-mute)]">
+              PNG (transparent supported), JPG, or WebP · Recommended 512×512 px · Max 5 MB
+            </p>
+            <div className="flex items-center gap-3">
+              <div className="w-16 h-16 rounded-xl border border-[var(--eh-line)] bg-white dark:bg-[var(--eh-elevated)] p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                {businessLogo ? (
+                  <img
+                    src={businessLogo}
+                    alt="Business logo preview"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <span className="text-[10px] text-[var(--eh-mute)] text-center leading-tight">
+                    No logo
+                  </span>
+                )}
+              </div>
+              <label className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--eh-brand)]/40 bg-[var(--eh-brand)]/10 text-xs font-semibold text-[var(--eh-brand)] px-3 py-2 cursor-pointer hover:bg-[var(--eh-brand)] hover:text-white transition-colors">
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {uploadingLogo
+                    ? 'Uploading logo...'
+                    : businessLogo
+                    ? 'Replace Logo'
+                    : 'Upload Logo'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleLogoPick}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Required Business Cover Photo (16:9) */}
+          <div className="rounded-xl border border-[var(--eh-line)] bg-[var(--eh-bg)]/70 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--eh-ink)]">Business Cover Photo (16:9)</span>
+              <span className="text-[11px] font-semibold text-[var(--eh-brand)]">Required</span>
+            </div>
+            <p className="text-[11px] text-[var(--eh-mute)]">
+              Main portfolio cover shown on Explore and your Supplier Profile.
+            </p>
+            <div className="aspect-[16/9] w-full rounded-lg overflow-hidden border border-[var(--eh-line)] bg-[var(--eh-elevated)] flex items-center justify-center">
+              {coverPhoto ? (
+                <img
+                  src={coverPhoto}
+                  alt="Cover photo preview"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-[11px] text-[var(--eh-mute)]">No cover photo selected</span>
+              )}
+            </div>
+            <label className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--eh-line)] bg-[var(--eh-card)] text-xs font-semibold text-[var(--eh-ink)] px-3 py-2 cursor-pointer hover:border-[var(--eh-brand)] transition-colors">
+              <ImagePlus className="w-4 h-4 text-[var(--eh-brand)]" />
+              <span>
+                {uploadingCover
+                  ? 'Processing 16:9...'
+                  : coverPhoto
+                  ? 'Replace Cover Photo'
+                  : 'Upload Cover Photo'}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleCoverPick}
+                className="hidden"
+              />
+            </label>
+          </div>
+
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all cursor-pointer"
+            disabled={submitting || uploadingLogo || uploadingCover}
+            className="w-full min-h-[46px] rounded-xl bg-[var(--eh-brand)] hover:bg-[var(--eh-brand-hover)] text-white font-semibold text-sm px-4 py-2.5 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
           >
-            {submitting ? 'Submitting...' : 'Submit application'}
+            {submitting
+              ? 'Submitting...'
+              : !businessLogo || !coverPhoto
+              ? 'Upload Logo & Cover to Submit'
+              : 'Submit application'}
           </button>
           <button
             type="button"

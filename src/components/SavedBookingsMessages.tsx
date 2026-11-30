@@ -30,12 +30,13 @@ import { triggerHaptic } from '../utils/haptics';
 import { compressImageFile } from '../utils/imageCompress';
 import { SpringSheet } from './SpringSheet';
 import { SupplierCard } from './SupplierCard';
+import { SupplierLogoAvatar } from './SupplierLogoAvatar';
 
 interface SavedViewProps {
   suppliers: Supplier[];
   favorites: Set<string>;
+  reviewsBySupplier?: Record<string, Review[]>;
   getRatingStats: (supplier: Supplier) => { rating: number; reviewCount: number };
-  shouldHidePricing?: (supplier: Supplier) => boolean;
   onOpenSupplier: (supplierId: string) => void;
   onToggleFavorite: (supplierId: string) => void;
 }
@@ -43,8 +44,8 @@ interface SavedViewProps {
 export function SavedView({
   suppliers,
   favorites,
+  reviewsBySupplier,
   getRatingStats,
-  shouldHidePricing,
   onOpenSupplier,
   onToggleFavorite,
 }: SavedViewProps) {
@@ -64,7 +65,7 @@ export function SavedView({
                 isSaved={true}
                 rating={stats.rating}
                 reviewCount={stats.reviewCount}
-                hidePricing={shouldHidePricing?.(supplier)}
+                reviews={reviewsBySupplier?.[supplier.id] || []}
                 onOpen={onOpenSupplier}
                 onToggleSave={onToggleFavorite}
               />
@@ -84,6 +85,7 @@ export function SavedView({
 
 interface BookingsViewProps {
   bookings: Booking[];
+  suppliersById?: Record<string, Supplier>;
   reviewsByBookingId: Record<string, Review>;
   reportedBookingIds?: Set<string>;
   reportedSupplierIds?: Set<string>;
@@ -206,6 +208,7 @@ function BookingStepper({ status }: { status: Booking['status'] }) {
 
 export function BookingsView({
   bookings,
+  suppliersById,
   reviewsByBookingId,
   reportedBookingIds,
   reportedSupplierIds,
@@ -296,9 +299,17 @@ export function BookingsView({
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2.5">
-                    <h2 className="text-lg font-bold text-[var(--eh-ink)] leading-snug">
-                      {booking.supplierName}
-                    </h2>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SupplierLogoAvatar
+                        supplier={suppliersById?.[booking.supplierId]}
+                        fallbackName={booking.supplierName}
+                        sizeClass="w-10 h-10"
+                        roundedClass="rounded-xl"
+                      />
+                      <h2 className="text-base font-bold text-[var(--eh-ink)] leading-snug truncate">
+                        {booking.supplierName}
+                      </h2>
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -319,7 +330,13 @@ export function BookingsView({
                   <div className="space-y-1 text-sm">
                     <p className="text-[var(--eh-mute)] tabular-nums">
                       {booking.packageName} · {formatPhp(booking.packagePrice)}
+                      {booking.selectedEventCategory ? ` · ${booking.selectedEventCategory}` : ''}
                     </p>
+                    {booking.packageDuration && (
+                      <p className="text-xs text-[var(--eh-mute)]">
+                        Duration: {booking.packageDuration}
+                      </p>
+                    )}
                     <p className="text-[var(--eh-mute)] tabular-nums">
                       Deposit: {formatPhp(booking.depositAmount)} via {booking.paymentMethod}
                       {booking.depositReference ? ` · Ref: ${booking.depositReference}` : ''}
@@ -508,16 +525,24 @@ export function BookingsView({
         {voucherTarget && (
           <div className="space-y-4 text-sm">
             <div className="rounded-2xl border border-[var(--eh-glass-border-prominent)] bg-[var(--eh-bg)]/80 p-5 space-y-3.5 shadow-sm">
-              <div className="flex items-center justify-between border-b border-[var(--eh-glass-border)] pb-3">
-                <div>
-                  <p className="text-xs font-semibold text-[var(--eh-brand)] tracking-wider uppercase">
-                    EventHub PH · Zamboanga Peninsula
-                  </p>
-                  <h3 className="text-lg font-bold text-[var(--eh-ink)] mt-0.5">
-                    {voucherTarget.supplierName}
-                  </h3>
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--eh-glass-border)] pb-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <SupplierLogoAvatar
+                    supplier={suppliersById?.[voucherTarget.supplierId]}
+                    fallbackName={voucherTarget.supplierName}
+                    sizeClass="w-11 h-11"
+                    roundedClass="rounded-xl"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[var(--eh-brand)] tracking-wider uppercase truncate">
+                      EventHub PH · Zamboanga Peninsula
+                    </p>
+                    <h3 className="text-base font-bold text-[var(--eh-ink)] mt-0.5 truncate">
+                      {voucherTarget.supplierName}
+                    </h3>
+                  </div>
                 </div>
-                <div className="w-12 h-12 rounded-xl bg-[var(--eh-card)] border border-[var(--eh-glass-border-prominent)] flex items-center justify-center font-mono text-xs font-bold text-[var(--eh-ink)]">
+                <div className="w-12 h-12 rounded-xl bg-[var(--eh-card)] border border-[var(--eh-glass-border-prominent)] flex items-center justify-center font-mono text-xs font-bold text-[var(--eh-ink)] shrink-0">
                   QR
                 </div>
               </div>
@@ -619,6 +644,7 @@ export function BookingsView({
 
 interface MessagesViewProps {
   threads: ChatThread[];
+  suppliersById?: Record<string, Supplier>;
   unreadThreadIds?: Set<string>;
   idSupportThread?: IdVerificationThread | null;
   idStatus?: IdStatus;
@@ -629,6 +655,7 @@ interface MessagesViewProps {
 
 export function MessagesView({
   threads,
+  suppliersById,
   unreadThreadIds,
   idSupportThread,
   idStatus,
@@ -719,36 +746,44 @@ export function MessagesView({
                   triggerHaptic(6);
                   onOpenThread(thread.supplierId, thread.id);
                 }}
-                className={`w-full text-left rounded-2xl border backdrop-blur-[16px] p-4 active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10 ${
+                className={`w-full text-left rounded-2xl border backdrop-blur-[16px] p-4 active:scale-[0.99] transition-all cursor-pointer shadow-md shadow-black/10 flex items-center gap-3 ${
                   isUnread
                     ? 'border-[var(--eh-brand)]/55 bg-[var(--eh-card)]/85'
                     : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-[var(--eh-ink)] truncate">
-                    {thread.supplierName}
-                  </h2>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {timeLabel && (
-                      <span className="text-[11px] text-[var(--eh-mute)] tabular-nums">
-                        {timeLabel}
-                      </span>
-                    )}
-                    {isUnread && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--eh-brand)] px-2 py-0.5 text-[10px] font-bold text-white">
-                        New
-                      </span>
-                    )}
+                <SupplierLogoAvatar
+                  supplier={suppliersById?.[thread.supplierId]}
+                  fallbackName={thread.supplierName}
+                  sizeClass="w-11 h-11"
+                  roundedClass="rounded-xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-[var(--eh-ink)] truncate">
+                      {thread.supplierName}
+                    </h2>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {timeLabel && (
+                        <span className="text-[11px] text-[var(--eh-mute)] tabular-nums">
+                          {timeLabel}
+                        </span>
+                      )}
+                      {isUnread && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--eh-brand)] px-2 py-0.5 text-[10px] font-bold text-white">
+                          New
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  <p
+                    className={`text-sm mt-1 line-clamp-1 ${
+                      isUnread ? 'text-[var(--eh-ink)] font-medium' : 'text-[var(--eh-mute)]'
+                    }`}
+                  >
+                    {thread.lastMessage}
+                  </p>
                 </div>
-                <p
-                  className={`text-sm mt-1 line-clamp-1 ${
-                    isUnread ? 'text-[var(--eh-ink)] font-medium' : 'text-[var(--eh-mute)]'
-                  }`}
-                >
-                  {thread.lastMessage}
-                </p>
               </button>
             );
           })}
@@ -763,26 +798,36 @@ export function MessagesView({
 }
 
 interface ChatViewProps {
+  supplier?: Pick<Supplier, 'name' | 'businessLogo' | 'hue'> | null;
   supplierName: string;
   messages: ChatMessage[];
   currentUserUid: string;
+  initialDraft?: string;
   onBack: () => void;
   onSendMessage: (text: string, imageDataUrl?: string) => Promise<void>;
 }
 
 export function ChatView({
+  supplier,
   supplierName,
   messages,
   currentUserUid,
+  initialDraft,
   onBack,
   onSendMessage,
 }: ChatViewProps) {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft || '');
   const [attachedImage, setAttachedImage] = useState<string>('');
   const [attachError, setAttachError] = useState<string>('');
   const [sending, setSending] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (initialDraft) {
+      setDraft(initialDraft);
+    }
+  }, [initialDraft]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -842,7 +887,13 @@ export function ChatView({
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-xl font-bold text-[var(--eh-ink)] truncate">{supplierName}</h1>
+        <SupplierLogoAvatar
+          supplier={supplier}
+          fallbackName={supplierName}
+          sizeClass="w-10 h-10"
+          roundedClass="rounded-xl"
+        />
+        <h1 className="text-lg font-bold text-[var(--eh-ink)] truncate">{supplierName}</h1>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 space-y-2.5">

@@ -1,9 +1,10 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, ShieldAlert, Upload, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, ShieldAlert, Upload, X } from 'lucide-react';
 import { formatPhp, getMaxBookingsPerDay } from '../data/suppliers';
 import type { Booking, EventTime, IdStatus, PaymentMethod, Supplier } from '../types';
 import { triggerHaptic } from '../utils/haptics';
 import { compressImageFile } from '../utils/imageCompress';
+import { SupplierLogoAvatar } from './SupplierLogoAvatar';
 
 interface BookingFlowViewProps {
   supplier: Supplier;
@@ -59,10 +60,19 @@ export function BookingFlowView({
   onOpenChat,
   onSubmitBooking,
 }: BookingFlowViewProps) {
+  const activePackageEntries = useMemo(
+    () =>
+      supplier.packages
+        .map((pkg, idx) => ({ pkg, idx }))
+        .filter(({ pkg }) => pkg.isActive !== false),
+    [supplier.packages]
+  );
+
   const hasValidInitialPkg =
     initialPackageIndex !== undefined &&
     initialPackageIndex >= 0 &&
-    initialPackageIndex < supplier.packages.length;
+    initialPackageIndex < supplier.packages.length &&
+    supplier.packages[initialPackageIndex]?.isActive !== false;
 
   const now = useMemo(() => new Date(), []);
   const minYear = now.getFullYear();
@@ -265,6 +275,12 @@ export function BookingFlowView({
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
+        <SupplierLogoAvatar
+          supplier={supplier}
+          fallbackName={supplier.name}
+          sizeClass="w-10 h-10"
+          roundedClass="rounded-xl"
+        />
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-[var(--eh-ink)] truncate">
             {supplier.name}
@@ -291,11 +307,11 @@ export function BookingFlowView({
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-[var(--eh-ink)]">Choose a package</h2>
           <div className="space-y-3">
-            {supplier.packages.map((pkg, idx) => {
+            {activePackageEntries.map(({ pkg, idx }) => {
               const selected = pkgIndex === idx;
               return (
                 <button
-                  key={`${pkg.name}-${idx}`}
+                  key={`${pkg.id || pkg.name}-${idx}`}
                   type="button"
                   onClick={() => {
                     triggerHaptic(6);
@@ -307,13 +323,48 @@ export function BookingFlowView({
                       : 'border-[var(--eh-glass-border)] bg-[var(--eh-card)]/75 hover:border-[var(--eh-glass-border-hover)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-bold text-[var(--eh-ink)]">{pkg.name}</span>
-                    <span className="font-bold tabular-nums text-[var(--eh-ink)]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="font-bold text-[var(--eh-ink)] block">{pkg.name}</span>
+                      {(pkg.eventCategory || pkg.duration) && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] font-medium text-[var(--eh-mute)]">
+                          {pkg.eventCategory && (
+                            <span className="rounded-md bg-[var(--eh-brand)]/10 text-[var(--eh-brand)] px-1.5 py-0.5 font-semibold">
+                              {pkg.eventCategory}
+                            </span>
+                          )}
+                          {pkg.duration && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {pkg.duration}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <span className="font-bold tabular-nums text-[var(--eh-ink)] shrink-0">
                       {formatPhp(pkg.price)}
                     </span>
                   </div>
-                  <p className="text-sm text-[var(--eh-mute)] mt-1">{pkg.description}</p>
+                  <p className="text-sm text-[var(--eh-mute)] mt-1.5">{pkg.description}</p>
+                  {pkg.inclusions && pkg.inclusions.length > 0 && (
+                    <ul className="mt-2 space-y-1">
+                      {pkg.inclusions.slice(0, 3).map((inc, incIdx) => (
+                        <li
+                          key={incIdx}
+                          className="flex items-start gap-1.5 text-xs text-[var(--eh-ink)]/90"
+                        >
+                          <Check className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0 mt-0.5" />
+                          <span>{inc}</span>
+                        </li>
+                      ))}
+                      {pkg.inclusions.length > 3 && (
+                        <li className="text-[11px] font-medium text-[var(--eh-mute)] pl-5">
+                          +{pkg.inclusions.length - 3} more inclusions
+                        </li>
+                      )}
+                    </ul>
+                  )}
                 </button>
               );
             })}
@@ -525,7 +576,19 @@ export function BookingFlowView({
             </div>
             <p className="text-[var(--eh-mute)]">
               {pickedDateLabel} · {eventTime}
+              {selectedPkg.eventCategory ? ` · ${selectedPkg.eventCategory}` : ''}
+              {selectedPkg.duration ? ` · ${selectedPkg.duration}` : ''}
             </p>
+            {selectedPkg.inclusions && selectedPkg.inclusions.length > 0 && (
+              <div className="pt-1.5 space-y-1">
+                {selectedPkg.inclusions.slice(0, 4).map((inc, i) => (
+                  <p key={i} className="flex items-start gap-1.5 text-xs text-[var(--eh-mute)]">
+                    <Check className="w-3.5 h-3.5 text-[var(--eh-ok)] shrink-0 mt-0.5" />
+                    <span>{inc}</span>
+                  </p>
+                ))}
+              </div>
+            )}
             <div className="pt-2 border-t border-[var(--eh-glass-border)] flex items-center justify-between">
               <span>Reservation deposit (5%)</span>
               <strong className="tabular-nums">{formatPhp(depositAmount)}</strong>
@@ -702,16 +765,28 @@ export function BookingFlowView({
 }
 
 interface BookingDoneViewProps {
+  supplier?: Pick<Supplier, 'name' | 'businessLogo' | 'hue'> | null;
   supplierName: string;
   onBrowse: () => void;
   onViewBookings: () => void;
 }
 
-export function BookingDoneView({ supplierName, onBrowse, onViewBookings }: BookingDoneViewProps) {
+export function BookingDoneView({
+  supplier,
+  supplierName,
+  onBrowse,
+  onViewBookings,
+}: BookingDoneViewProps) {
   return (
     <div className="text-center py-12 space-y-5">
-      <div className="flex justify-center">
-        <CheckCircle2 className="w-14 h-14 text-[var(--eh-ok)]" />
+      <div className="flex flex-col items-center gap-3">
+        <SupplierLogoAvatar
+          supplier={supplier}
+          fallbackName={supplierName}
+          sizeClass="w-16 h-16"
+          roundedClass="rounded-2xl"
+        />
+        <CheckCircle2 className="w-11 h-11 text-[var(--eh-ok)]" />
       </div>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold text-[var(--eh-ink)]">Request sent</h1>

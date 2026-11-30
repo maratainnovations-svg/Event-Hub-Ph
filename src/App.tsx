@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getRedirectResult,
   onAuthStateChanged,
@@ -9,8 +9,10 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -70,9 +72,11 @@ import type {
   Booking,
   ChatMessage,
   ChatThread,
+  EventCategory,
   EventTime,
   IdVerificationMessage,
   IdVerificationThread,
+  PackageAddon,
   PaymentMethod,
   ReportReason,
   ReportStatus,
@@ -86,8 +90,72 @@ import type {
 } from './types';
 import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
 import { toTimestampMillis } from './utils/formatTime';
+import type { RecentWorkProcessedImage } from './utils/imageCompress';
+import { deleteRecentWorkAssets, uploadRecentWorkAssets } from './utils/storageUpload';
 
 const toMillis = toTimestampMillis;
+
+const VALID_EVENT_CATEGORIES: readonly EventCategory[] = [
+  'Weddings',
+  'Birthdays',
+  'Debut',
+  'Baptism',
+];
+
+function sanitizePackage(pkg: SupplierPackage, fallbackIdx = 0): SupplierPackage {
+  const safeId =
+    pkg.id && /^[a-zA-Z0-9_-]{1,120}$/.test(pkg.id)
+      ? pkg.id
+      : `pkg_${Date.now()}_${fallbackIdx}`;
+  const safeCategory: EventCategory = VALID_EVENT_CATEGORIES.includes(
+    pkg.eventCategory as EventCategory
+  )
+    ? (pkg.eventCategory as EventCategory)
+    : 'Weddings';
+  const safePrice = Math.max(
+    100,
+    Math.min(5000000, Math.round(Number(pkg.price) || 1000))
+  );
+  const cleaned: SupplierPackage = {
+    id: safeId,
+    name: pkg.name.trim().slice(0, 100) || 'Package',
+    eventCategory: safeCategory,
+    price: safePrice,
+    description: pkg.description.trim().slice(0, 600),
+    isActive: pkg.isActive !== false,
+  };
+  if (pkg.duration?.trim()) {
+    cleaned.duration = pkg.duration.trim().slice(0, 80);
+  }
+  if (Array.isArray(pkg.inclusions) && pkg.inclusions.length > 0) {
+    const cleanInc = pkg.inclusions
+      .map((s) => String(s).trim().slice(0, 160))
+      .filter(Boolean)
+      .slice(0, 30);
+    if (cleanInc.length > 0) cleaned.inclusions = cleanInc;
+  }
+  if (Array.isArray(pkg.addons) && pkg.addons.length > 0) {
+    const cleanAddons: PackageAddon[] = pkg.addons
+      .filter((a) => a && typeof a.name === 'string' && a.name.trim() && Number(a.price) > 0)
+      .map((a) => ({
+        name: a.name.trim().slice(0, 80),
+        price: Math.max(50, Math.min(1000000, Math.round(Number(a.price)))),
+      }))
+      .slice(0, 20);
+    if (cleanAddons.length > 0) cleaned.addons = cleanAddons;
+  }
+  if (Array.isArray(pkg.packageImages) && pkg.packageImages.length > 0) {
+    const cleanImgs = pkg.packageImages
+      .filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+      .map((u) => u.slice(0, 450000))
+      .slice(0, 5);
+    if (cleanImgs.length > 0) cleaned.packageImages = cleanImgs;
+  }
+  if (typeof pkg.customQuoteEnabled === 'boolean') {
+    cleaned.customQuoteEnabled = pkg.customQuoteEnabled;
+  }
+  return cleaned;
+}
 
 export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -156,6 +224,8 @@ export default function App() {
     shuffleArray(DEFAULT_SUPPLIERS)
   );
   const [firestoreSuppliers, setFirestoreSuppliers] = useState<Supplier[]>([]);
+  const [publicPackages, setPublicPackages] = useState<SupplierPackage[]>([]);
+  const [ownerPackages, setOwnerPackages] = useState<SupplierPackage[]>([]);
   const [previewSupplierEdits, setPreviewSupplierEdits] = useState<
     Record<string, Partial<Supplier>>
   >({});
@@ -192,6 +262,9 @@ export default function App() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [mediaItems, setMediaItems] = useState<SupplierMediaItem[]>([]);
   const [previewMediaItems, setPreviewMediaItems] = useState<SupplierMediaItem[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const loadedMediaSupplierIdsRef = useRef<Set<string>>(new Set());
+  const pendingMediaSupplierIdsRef = useRef<Set<string>>(new Set());
   const [chatThreads, setChatThreads] = useState<ChatThread[]>([]);
   const [supplierChatThreads, setSupplierChatThreads] = useState<ChatThread[]>([]);
   const [previewSupplierThreads, setPreviewSupplierThreads] = useState<ChatThread[]>([
@@ -382,6 +455,8 @@ export default function App() {
         setBookings([]);
         setSupplierBookings([]);
         setFirestoreSuppliers([]);
+        setPublicPackages([]);
+        setOwnerPackages([]);
         setChatThreads([]);
         setSupplierChatThreads([]);
         setActiveChatMessages([]);
@@ -607,19 +682,6 @@ export default function App() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'reviews')
     );
 
-    const mediaQ = query(collection(db, 'supplierMedia'), where('isPublic', '==', true));
-    const unsubMedia = onSnapshot(
-      mediaQ,
-      (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<SupplierMediaItem, 'id'>),
-        }));
-        setMediaItems(list);
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'supplierMedia')
-    );
-
     const chatsQ = query(collection(db, 'chats'), where('clientUid', '==', firebaseUser.uid));
     const unsubChats = onSnapshot(
       chatsQ,
@@ -695,6 +757,40 @@ export default function App() {
         setFirestoreSuppliers(list);
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'suppliers')
+    );
+
+    const publicPackagesQ = query(
+      collection(db, 'supplierPackages'),
+      where('isActive', '==', true)
+    );
+    const unsubPublicPackages = onSnapshot(
+      publicPackagesQ,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<SupplierPackage, 'id'>),
+        }));
+        setPublicPackages(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'supplierPackages')
+    );
+
+    const ownerPackagesQ = isAdmin
+      ? collection(db, 'supplierPackages')
+      : query(
+          collection(db, 'supplierPackages'),
+          where('ownerUid', '==', firebaseUser.uid)
+        );
+    const unsubOwnerPackages = onSnapshot(
+      ownerPackagesQ,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<SupplierPackage, 'id'>),
+        }));
+        setOwnerPackages(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'supplierPackages')
     );
 
     const supplierBookingsQ = isAdmin
@@ -781,12 +877,13 @@ export default function App() {
     return () => {
       unsubBookings();
       unsubReviews();
-      unsubMedia();
       unsubChats();
       unsubApps();
       unsubReports();
       unsubComm();
       unsubSuppliers();
+      unsubPublicPackages();
+      unsubOwnerPackages();
       unsubSupplierBookings();
       unsubSupplierChats();
       unsubMyIdChat();
@@ -796,6 +893,64 @@ export default function App() {
     };
   }, [firebaseUser, isOnboarded, isAdmin]);
 
+  // Reset per-session supplierMedia cache on user sign-out / account switch
+  useEffect(() => {
+    loadedMediaSupplierIdsRef.current.clear();
+    pendingMediaSupplierIdsRef.current.clear();
+    setMediaItems([]);
+  }, [firebaseUser?.uid]);
+
+  // Lazy per-supplier cached fetch for Recent Works & portfolio media (Spark read optimization)
+  const loadSupplierMedia = useCallback(
+    async (supplierId: string) => {
+      if (!firebaseUser || !isOnboarded || !supplierId) return;
+      if (
+        loadedMediaSupplierIdsRef.current.has(supplierId) ||
+        pendingMediaSupplierIdsRef.current.has(supplierId)
+      ) {
+        return;
+      }
+      pendingMediaSupplierIdsRef.current.add(supplierId);
+      setMediaLoading(true);
+      try {
+        const mediaQ = query(
+          collection(db, 'supplierMedia'),
+          where('supplierId', '==', supplierId),
+          where('isPublic', '==', true)
+        );
+        const snap = await getDocs(mediaQ);
+        const fetched = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<SupplierMediaItem, 'id'>),
+        }));
+        loadedMediaSupplierIdsRef.current.add(supplierId);
+        setMediaItems((prev) => [
+          ...prev.filter((item) => item.supplierId !== supplierId),
+          ...fetched,
+        ]);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, 'supplierMedia');
+      } finally {
+        pendingMediaSupplierIdsRef.current.delete(supplierId);
+        setMediaLoading(false);
+      }
+    },
+    [firebaseUser, isOnboarded]
+  );
+
+  // Prefetch media lazily only when opening a supplier's profile or supplier dashboard
+  useEffect(() => {
+    if (!firebaseUser || !isOnboarded) return;
+    if (view.kind === 'profile') {
+      loadSupplierMedia(view.supplierId);
+    } else if (view.kind === 'supplierDashboard' && !view.previewOnly) {
+      const owned = firestoreSuppliers.find((s) => s.ownerUid === firebaseUser.uid);
+      if (owned) {
+        loadSupplierMedia(owned.id);
+      }
+    }
+  }, [view, firebaseUser, isOnboarded, firestoreSuppliers, loadSupplierMedia]);
+
   // Active chat messages listener (client side)
   useEffect(() => {
     if (!firebaseUser || view.kind !== 'chat') {
@@ -803,10 +958,7 @@ export default function App() {
       return;
     }
     const threadId = view.threadId || `${firebaseUser.uid}_${view.supplierId}`;
-    const msgsQ = query(
-      collection(db, 'chats', threadId, 'messages'),
-      where('clientUid', '==', firebaseUser.uid)
-    );
+    const msgsQ = collection(db, 'chats', threadId, 'messages');
     const unsub = onSnapshot(
       msgsQ,
       (snap) => {
@@ -835,12 +987,7 @@ export default function App() {
     }
     const thread = supplierChatThreads.find((t) => t.id === supplierActiveThreadId);
     if (!thread) return;
-    const msgsSource = isAdmin
-      ? collection(db, 'chats', thread.id, 'messages')
-      : query(
-          collection(db, 'chats', thread.id, 'messages'),
-          where('supplierOwnerUid', '==', firebaseUser.uid)
-        );
+    const msgsSource = collection(db, 'chats', thread.id, 'messages');
     const unsub = onSnapshot(
       msgsSource,
       (snap) => {
@@ -854,7 +1001,7 @@ export default function App() {
       (err) => handleFirestoreError(err, OperationType.LIST, `chats/${thread.id}/messages`)
     );
     return () => unsub();
-  }, [firebaseUser, view, supplierActiveThreadId, supplierChatThreads, isAdmin]);
+  }, [firebaseUser, view, supplierActiveThreadId, supplierChatThreads]);
 
   // Active user ID verification support messages listener
   useEffect(() => {
@@ -1108,21 +1255,61 @@ export default function App() {
     idChatLastReadMs,
   ]);
 
+  const packagesBySupplierId = useMemo(() => {
+    const byId = new Map<string, Map<string, SupplierPackage>>();
+    for (const pkg of [...publicPackages, ...ownerPackages]) {
+      if (!pkg.supplierId || !pkg.id) continue;
+      let supMap = byId.get(pkg.supplierId);
+      if (!supMap) {
+        supMap = new Map<string, SupplierPackage>();
+        byId.set(pkg.supplierId, supMap);
+      }
+      supMap.set(pkg.id, pkg);
+    }
+    return byId;
+  }, [publicPackages, ownerPackages]);
+
   const suppliers = useMemo(() => {
     const firestoreById = new Map<string, Supplier>();
     for (const fsSup of firestoreSuppliers) {
       firestoreById.set(fsSup.id, fsSup);
     }
+    const attachPackages = (sup: Supplier): Supplier => {
+      const docPkgMap = packagesBySupplierId.get(sup.id);
+      if (!docPkgMap || docPkgMap.size === 0) return sup;
+      const mergedList = sup.packages.map((p) => {
+        if (p.id && docPkgMap.has(p.id)) {
+          return { ...p, ...docPkgMap.get(p.id)! };
+        }
+        return p;
+      });
+      const existingIds = new Set(mergedList.map((p) => p.id).filter(Boolean));
+      for (const [pkgId, pkgDoc] of docPkgMap.entries()) {
+        if (!existingIds.has(pkgId)) {
+          mergedList.push(pkgDoc);
+        }
+      }
+      return { ...sup, packages: mergedList };
+    };
+
     const mergedBase = baseSuppliers.map((sup) => {
       const live = firestoreById.get(sup.id);
       const edit = previewSupplierEdits[sup.id];
-      return { ...sup, ...(live || {}), ...(edit || {}) };
+      return attachPackages({ ...sup, ...(live || {}), ...(edit || {}) });
     });
     const extraLive = firestoreSuppliers
       .filter((fsSup) => !baseSuppliers.some((b) => b.id === fsSup.id))
-      .map((fsSup) => ({ ...fsSup, ...(previewSupplierEdits[fsSup.id] || {}) }));
+      .map((fsSup) => attachPackages({ ...fsSup, ...(previewSupplierEdits[fsSup.id] || {}) }));
     return [...extraLive, ...mergedBase];
-  }, [baseSuppliers, firestoreSuppliers, previewSupplierEdits]);
+  }, [baseSuppliers, firestoreSuppliers, previewSupplierEdits, packagesBySupplierId]);
+
+  const suppliersById = useMemo(() => {
+    const map: Record<string, Supplier> = {};
+    for (const sup of suppliers) {
+      map[sup.id] = sup;
+    }
+    return map;
+  }, [suppliers]);
 
   const openReportedSupplierIds = useMemo(() => {
     const set = new Set<string>();
@@ -1186,18 +1373,25 @@ export default function App() {
     return set;
   }, [chatThreads, chatReadTimes, notifLastReadMs]);
 
+  const debouncedReadTimerRef = useRef<Record<string, NodeJS.Timeout>>({});
+
   const markChatThreadRead = (threadId: string) => {
     if (!firebaseUser) return;
-    const now = Date.now();
-    setChatReadTimes((prev) => {
-      const next = { ...prev, [threadId]: now };
-      try {
-        localStorage.setItem(`eh_chat_reads_${firebaseUser.uid}`, JSON.stringify(next));
-      } catch {
-        // ignore quota issues
-      }
-      return next;
-    });
+    if (debouncedReadTimerRef.current[threadId]) {
+      clearTimeout(debouncedReadTimerRef.current[threadId]);
+    }
+    debouncedReadTimerRef.current[threadId] = setTimeout(() => {
+      const now = Date.now();
+      setChatReadTimes((prev) => {
+        const next = { ...prev, [threadId]: now };
+        try {
+          localStorage.setItem(`eh_chat_reads_${firebaseUser.uid}`, JSON.stringify(next));
+        } catch {
+          // ignore quota issues
+        }
+        return next;
+      });
+    }, 400);
   };
 
   const markIdSupportRead = () => {
@@ -1356,6 +1550,22 @@ export default function App() {
     }
   };
 
+  const handleSubmitSelfie = async (payload: { selfieDataUrl: string; selfieFileName: string }) => {
+    if (!firebaseUser) return;
+    const path = `users/${firebaseUser.uid}`;
+    try {
+      await updateDoc(doc(db, 'users', firebaseUser.uid), {
+        selfieDataUrl: payload.selfieDataUrl,
+        selfieSubmitted: true,
+        selfieStatus: 'pending',
+        updatedAt: serverTimestamp(),
+      });
+      showToast('Live selfie verification submitted successfully.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  };
+
   const handleToggleFavorite = async (supplierId: string) => {
     if (!firebaseUser) {
       setGuestFavorites((prev) => {
@@ -1452,6 +1662,21 @@ export default function App() {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (pkg.id) {
+      bookingPayload.packageId = String(pkg.id).slice(0, 128);
+    }
+    if (pkg.duration) {
+      bookingPayload.packageDuration = pkg.duration.slice(0, 80);
+    }
+    if (Array.isArray(pkg.inclusions) && pkg.inclusions.length > 0) {
+      bookingPayload.packageInclusions = pkg.inclusions.slice(0, 30);
+    }
+    if (
+      pkg.eventCategory &&
+      VALID_EVENT_CATEGORIES.includes(pkg.eventCategory as EventCategory)
+    ) {
+      bookingPayload.selectedEventCategory = pkg.eventCategory;
+    }
     const cleanRef = payload.depositReference?.trim().slice(0, 60);
     if (cleanRef) {
       bookingPayload.depositReference = cleanRef;
@@ -1489,6 +1714,10 @@ export default function App() {
     if (!userAccount) return;
     if (booking.status !== 'Completed') {
       showToast('Only completed bookings can be reviewed.');
+      return;
+    }
+    if (booking.reviewed || reviewsByBookingId[booking.id]) {
+      showToast('You have already submitted a review for this booking.');
       return;
     }
     const reviewId = `rev_${booking.id}`;
@@ -1583,8 +1812,15 @@ export default function App() {
     city: string;
     email: string;
     phone: string;
+    businessLogo: string;
+    coverPhoto: string;
   }) => {
     if (!firebaseUser) return;
+    const safeLogo = payload.businessLogo.trim().slice(0, 450000);
+    const safeCover = payload.coverPhoto.trim().slice(0, 450000);
+    if (safeLogo.length < 10 || safeCover.length < 10) {
+      throw new Error('Business Logo and Business Cover Photo are required.');
+    }
     const appId = `app_${firebaseUser.uid.slice(0, 10)}_${Date.now()}`;
     try {
       await setDoc(doc(db, 'supplierApplications', appId), {
@@ -1594,6 +1830,8 @@ export default function App() {
         city: payload.city,
         email: payload.email,
         phone: payload.phone,
+        businessLogo: safeLogo,
+        coverPhoto: safeCover,
         status: 'Pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1625,6 +1863,10 @@ export default function App() {
           updatedAt: serverTimestamp(),
         });
         const newSupId = `sup_${app.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const joinedLabel = new Date().toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        });
         batch.set(doc(db, 'suppliers', newSupId), {
           id: newSupId,
           name: app.businessName.trim().slice(0, 120),
@@ -1634,13 +1876,22 @@ export default function App() {
           reviewCount: 0,
           hue: Math.floor(Math.random() * 360),
           bio: `${app.businessName} — verified ${app.category} supplier serving ${app.city} and nearby Zamboanga Peninsula events.`,
+          businessCategories: ['Weddings'],
+          isFeatured: false,
+          joinedLabel,
+          completedBookings: 0,
+          ...(app.businessLogo?.trim() ? { businessLogo: app.businessLogo.trim().slice(0, 450000) } : {}),
+          ...(app.coverPhoto?.trim() ? { coverPhoto: app.coverPhoto.trim().slice(0, 450000) } : {}),
           ownerUid: app.applicantUid,
           isActive: true,
           packages: [
             {
+              id: `pkg_${newSupId}_1`,
               name: 'Standard Package',
+              eventCategory: 'Weddings',
               price: 15000,
               description: `${app.category} event coverage in ${app.city}. Edit inclusions in Supplier Dashboard.`,
+              isActive: true,
             },
           ],
           bookedDays: [],
@@ -1827,16 +2078,72 @@ export default function App() {
     }
   };
 
-  const handleSaveListingDetails = async (
+  const handleUpdateBookingCapacity = async (
     supplier: Supplier,
-    bio: string,
-    packages: SupplierPackage[]
+    maxPerDay: 1 | 2,
+    doubleBookingNote?: string
   ) => {
-    const safeBio = bio.trim().slice(0, 600) || supplier.bio;
-    const safePackages = packages
-      .filter((p) => p.name.trim().length > 0 && p.price > 0)
-      .slice(0, 10);
-    if (safePackages.length === 0) return;
+    const cleanLimit: 1 | 2 = maxPerDay === 2 ? 2 : 1;
+    const allowsDoubleBooking = cleanLimit === 2;
+    const cleanNote = (doubleBookingNote ?? supplier.doubleBookingNote ?? '').trim().slice(0, 200);
+
+    const isLiveFirestoreDoc = firestoreSuppliers.some((s) => s.id === supplier.id);
+    if (
+      (view.kind === 'supplierDashboard' && view.previewOnly) ||
+      !isLiveFirestoreDoc ||
+      !firebaseUser
+    ) {
+      setPreviewSupplierEdits((prev) => ({
+        ...prev,
+        [supplier.id]: {
+          ...(prev[supplier.id] || {}),
+          allowsDoubleBooking,
+          maxBookingsPerDay: cleanLimit,
+          doubleBookingNote: allowsDoubleBooking ? cleanNote : '',
+        },
+      }));
+      showToast(
+        cleanLimit === 2
+          ? 'Updated: accepting up to 2 bookings per day.'
+          : 'Updated: accepting 1 booking per day.'
+      );
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, 'suppliers', supplier.id), {
+        allowsDoubleBooking,
+        maxBookingsPerDay: cleanLimit,
+        doubleBookingNote: allowsDoubleBooking ? cleanNote : '',
+        updatedAt: serverTimestamp(),
+      });
+      showToast(
+        cleanLimit === 2
+          ? 'Updated: accepting up to 2 bookings per day.'
+          : 'Updated: accepting 1 booking per day.'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `suppliers/${supplier.id}`);
+    }
+  };
+
+  const handleSaveBranding = async (payload: {
+    supplier: Supplier;
+    bio: string;
+    businessLogo: string;
+    coverPhoto: string;
+    businessCategories: EventCategory[];
+  }) => {
+    const { supplier } = payload;
+    const safeBio = payload.bio.trim().slice(0, 600) || supplier.bio;
+    const safeLogo = payload.businessLogo.trim().slice(0, 450000);
+    const safeCover = payload.coverPhoto.trim().slice(0, 450000);
+    if (safeLogo.length < 10 || safeCover.length < 10) {
+      throw new Error('Both Business Logo and Business Cover Photo are required.');
+    }
+    const safeCategories = payload.businessCategories
+      .filter((c) => VALID_EVENT_CATEGORIES.includes(c))
+      .slice(0, 4);
 
     const isLiveFirestoreDoc = firestoreSuppliers.some((s) => s.id === supplier.id);
     if (
@@ -1849,20 +2156,174 @@ export default function App() {
         [supplier.id]: {
           ...(prev[supplier.id] || {}),
           bio: safeBio,
-          packages: safePackages,
+          businessLogo: safeLogo,
+          coverPhoto: safeCover,
+          businessCategories: safeCategories,
         },
       }));
-      showToast('Packages & bio updated.');
+      showToast('Business branding updated.');
       return;
     }
 
     try {
       await updateDoc(doc(db, 'suppliers', supplier.id), {
         bio: safeBio,
-        packages: safePackages,
+        businessLogo: safeLogo,
+        coverPhoto: safeCover,
+        businessCategories: safeCategories,
         updatedAt: serverTimestamp(),
       });
-      showToast('Packages & bio saved to Firestore.');
+      showToast('Business branding saved.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `suppliers/${supplier.id}`);
+    }
+  };
+
+  const handleSavePackage = async (
+    supplier: Supplier,
+    pkg: SupplierPackage,
+    replaceIndex?: number
+  ) => {
+    const cleanPkg = sanitizePackage(pkg, supplier.packages.length);
+    const currentPackages = supplier.packages.map((p, i) => sanitizePackage(p, i));
+    let nextPackages: SupplierPackage[];
+    if (
+      replaceIndex !== undefined &&
+      replaceIndex >= 0 &&
+      replaceIndex < currentPackages.length
+    ) {
+      nextPackages = currentPackages.map((item, i) => (i === replaceIndex ? cleanPkg : item));
+    } else {
+      nextPackages = [...currentPackages, cleanPkg].slice(0, 50);
+    }
+
+    const isLiveFirestoreDoc = firestoreSuppliers.some((s) => s.id === supplier.id);
+    if (
+      (view.kind === 'supplierDashboard' && view.previewOnly) ||
+      !isLiveFirestoreDoc ||
+      !firebaseUser
+    ) {
+      setPreviewSupplierEdits((prev) => ({
+        ...prev,
+        [supplier.id]: {
+          ...(prev[supplier.id] || {}),
+          packages: nextPackages,
+        },
+      }));
+      showToast(replaceIndex !== undefined ? 'Package updated.' : 'Package added.');
+      return;
+    }
+
+    const pkgDocId = cleanPkg.id || `pkg_${Date.now()}`;
+    const pkgOwnerUid =
+      supplier.ownerUid && supplier.ownerUid !== 'system'
+        ? supplier.ownerUid
+        : firebaseUser.uid;
+
+    const pkgDocPayload: Record<string, unknown> = {
+      id: pkgDocId,
+      supplierId: supplier.id,
+      ownerUid: pkgOwnerUid,
+      name: cleanPkg.name,
+      eventCategory: cleanPkg.eventCategory || 'Weddings',
+      price: cleanPkg.price,
+      description: cleanPkg.description,
+      isActive: cleanPkg.isActive !== false,
+      updatedAt: serverTimestamp(),
+    };
+    if (cleanPkg.duration) pkgDocPayload.duration = cleanPkg.duration;
+    if (cleanPkg.inclusions) pkgDocPayload.inclusions = cleanPkg.inclusions;
+    if (cleanPkg.addons) pkgDocPayload.addons = cleanPkg.addons;
+    if (cleanPkg.packageImages) pkgDocPayload.packageImages = cleanPkg.packageImages;
+    if (typeof cleanPkg.customQuoteEnabled === 'boolean') {
+      pkgDocPayload.customQuoteEnabled = cleanPkg.customQuoteEnabled;
+    }
+
+    try {
+      const existingPkgSnap = await getDoc(doc(db, 'supplierPackages', pkgDocId));
+      const batch = writeBatch(db);
+      if (existingPkgSnap.exists()) {
+        pkgDocPayload.createdAt = existingPkgSnap.data().createdAt || serverTimestamp();
+        batch.update(doc(db, 'supplierPackages', pkgDocId), pkgDocPayload);
+      } else {
+        pkgDocPayload.createdAt = serverTimestamp();
+        batch.set(doc(db, 'supplierPackages', pkgDocId), pkgDocPayload);
+      }
+      batch.update(doc(db, 'suppliers', supplier.id), {
+        packages: nextPackages,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      showToast(replaceIndex !== undefined ? 'Package updated.' : 'Package saved.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `supplierPackages/${pkgDocId}`);
+    }
+  };
+
+  const handleDuplicatePackage = async (supplier: Supplier, pkg: SupplierPackage) => {
+    const copy: SupplierPackage = {
+      ...pkg,
+      id: `pkg_${Date.now()}`,
+      name: `${pkg.name.slice(0, 90)} (Copy)`,
+    };
+    await handleSavePackage(supplier, copy);
+  };
+
+  const handleTogglePackageActive = async (
+    supplier: Supplier,
+    pkg: SupplierPackage,
+    index: number
+  ) => {
+    await handleSavePackage(
+      supplier,
+      { ...pkg, isActive: pkg.isActive === false },
+      index
+    );
+  };
+
+  const handleDeletePackage = async (
+    supplier: Supplier,
+    pkg: SupplierPackage,
+    index: number
+  ) => {
+    if (supplier.packages.length <= 1) {
+      showToast('At least one package must remain on your profile.');
+      return;
+    }
+    const nextPackages = supplier.packages
+      .filter((_, i) => i !== index)
+      .map((p, i) => sanitizePackage(p, i));
+
+    const isLiveFirestoreDoc = firestoreSuppliers.some((s) => s.id === supplier.id);
+    if (
+      (view.kind === 'supplierDashboard' && view.previewOnly) ||
+      !isLiveFirestoreDoc ||
+      !firebaseUser
+    ) {
+      setPreviewSupplierEdits((prev) => ({
+        ...prev,
+        [supplier.id]: {
+          ...(prev[supplier.id] || {}),
+          packages: nextPackages,
+        },
+      }));
+      showToast('Package removed.');
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, 'suppliers', supplier.id), {
+        packages: nextPackages,
+        updatedAt: serverTimestamp(),
+      });
+      if (pkg.id && /^[a-zA-Z0-9_-]{1,120}$/.test(pkg.id)) {
+        const pkgRef = doc(db, 'supplierPackages', pkg.id);
+        const snap = await getDoc(pkgRef);
+        if (snap.exists()) {
+          await deleteDoc(pkgRef);
+        }
+      }
+      showToast('Package removed.');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `suppliers/${supplier.id}`);
     }
@@ -1989,6 +2450,10 @@ export default function App() {
           updatedAt: serverTimestamp(),
         });
         const newSupId = `sup_${app.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const joinedLabel = new Date().toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        });
         batch.set(doc(db, 'suppliers', newSupId), {
           id: newSupId,
           name: app.businessName.trim().slice(0, 120),
@@ -1998,13 +2463,22 @@ export default function App() {
           reviewCount: 0,
           hue: Math.floor(Math.random() * 360),
           bio: `${app.businessName} — verified ${app.category} supplier serving ${app.city} and nearby Zamboanga Peninsula events.`,
+          businessCategories: ['Weddings'],
+          isFeatured: false,
+          joinedLabel,
+          completedBookings: 0,
+          ...(app.businessLogo?.trim() ? { businessLogo: app.businessLogo.trim().slice(0, 450000) } : {}),
+          ...(app.coverPhoto?.trim() ? { coverPhoto: app.coverPhoto.trim().slice(0, 450000) } : {}),
           ownerUid: app.applicantUid,
           isActive: true,
           packages: [
             {
+              id: `pkg_${newSupId}_1`,
               name: 'Standard Package',
+              eventCategory: 'Weddings',
               price: 15000,
               description: `${app.category} event coverage in ${app.city}. Edit inclusions in Supplier Dashboard.`,
+              isActive: true,
             },
           ],
           bookedDays: [],
@@ -2166,40 +2640,314 @@ export default function App() {
   const handleUploadSupplierMedia = async (payload: {
     supplierId: string;
     packageIndex: number;
-    mediaType: 'image' | 'video';
+    mediaType: 'image';
     dataUrl: string;
+    eventCategory?: EventCategory;
+    imageDescription?: string;
+    displayOrder?: number;
     canPersist: boolean;
   }) => {
+    const cleanCategory =
+      payload.eventCategory && VALID_EVENT_CATEGORIES.includes(payload.eventCategory)
+        ? payload.eventCategory
+        : undefined;
+    const cleanDescription = payload.imageDescription?.trim().slice(0, 200) || undefined;
+    const cleanOrder =
+      typeof payload.displayOrder === 'number' && payload.displayOrder >= 0
+        ? Math.min(10000, Math.round(payload.displayOrder))
+        : undefined;
+
     if (!payload.canPersist || !firebaseUser || (!isAdmin && !isApprovedSupplier)) {
       setPreviewMediaItems((prev) => [
         {
-          id: `preview_${Date.now()}`,
+          id: `preview_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           supplierId: payload.supplierId,
           packageIndex: payload.packageIndex,
-          mediaType: payload.mediaType,
+          mediaType: 'image',
+          kind: 'portfolio',
           dataUrl: payload.dataUrl,
+          ...(cleanCategory ? { eventCategory: cleanCategory } : {}),
+          ...(cleanDescription ? { imageDescription: cleanDescription } : {}),
+          ...(cleanOrder !== undefined ? { displayOrder: cleanOrder } : {}),
           uploaderUid: firebaseUser?.uid || 'preview',
         },
         ...prev,
       ]);
-      showToast('Media added to preview.');
+      showToast('Media added to portfolio.');
       return;
     }
 
-    const mediaId = `med_${Date.now()}`;
+    const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const mediaPayload: Record<string, unknown> = {
+      supplierId: payload.supplierId,
+      packageIndex: payload.packageIndex,
+      mediaType: 'image',
+      kind: 'portfolio',
+      dataUrl: payload.dataUrl.slice(0, 450000),
+      uploaderUid: firebaseUser.uid,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    };
+    if (cleanCategory) mediaPayload.eventCategory = cleanCategory;
+    if (cleanDescription) mediaPayload.imageDescription = cleanDescription;
+    if (cleanOrder !== undefined) mediaPayload.displayOrder = cleanOrder;
+
     try {
-      await setDoc(doc(db, 'supplierMedia', mediaId), {
-        supplierId: payload.supplierId,
-        packageIndex: payload.packageIndex,
-        mediaType: payload.mediaType,
-        dataUrl: payload.dataUrl,
-        uploaderUid: firebaseUser.uid,
-        isPublic: true,
-        createdAt: serverTimestamp(),
-      });
-      showToast('Package media published.');
+      await setDoc(doc(db, 'supplierMedia', mediaId), mediaPayload);
+      setMediaItems((prev) => [
+        {
+          id: mediaId,
+          supplierId: payload.supplierId,
+          packageIndex: payload.packageIndex,
+          mediaType: 'image',
+          kind: 'portfolio',
+          dataUrl: payload.dataUrl.slice(0, 450000),
+          ...(cleanCategory ? { eventCategory: cleanCategory } : {}),
+          ...(cleanDescription ? { imageDescription: cleanDescription } : {}),
+          ...(cleanOrder !== undefined ? { displayOrder: cleanOrder } : {}),
+          uploaderUid: firebaseUser.uid,
+          createdAt: new Date(),
+        },
+        ...prev,
+      ]);
+      showToast('Portfolio media published.');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `supplierMedia/${mediaId}`);
+    }
+  };
+
+  const handleUploadRecentWork = async (payload: {
+    supplier: Supplier;
+    processed: RecentWorkProcessedImage;
+    caption?: string;
+    canPersist: boolean;
+  }) => {
+    const existingForSupplier = [...previewMediaItems, ...mediaItems].filter(
+      (m) =>
+        m.supplierId === payload.supplier.id &&
+        m.kind === 'recentWork' &&
+        m.mediaType === 'image'
+    );
+    if (existingForSupplier.length >= 10) {
+      throw new Error('Maximum of 10 Recent Works photos reached.');
+    }
+    if (
+      existingForSupplier.some(
+        (m) => m.contentHash && m.contentHash === payload.processed.contentHash
+      )
+    ) {
+      throw new Error(`"${payload.processed.fileName}" is already in your Recent Works gallery.`);
+    }
+
+    const usedSlots = new Set<number>(
+      existingForSupplier
+        .map((m) => m.slot)
+        .filter((s): s is number => typeof s === 'number' && s >= 0 && s <= 9)
+    );
+    let freeSlot = -1;
+    for (let s = 0; s <= 9; s++) {
+      if (!usedSlots.has(s)) {
+        freeSlot = s;
+        break;
+      }
+    }
+    if (freeSlot === -1) {
+      throw new Error('All 10 Recent Works photo slots are currently in use.');
+    }
+
+    const cleanCaption = payload.caption?.trim().slice(0, 200) || undefined;
+    const nowMs = Date.now();
+    const docId = `${payload.supplier.id}_rw_${freeSlot}`;
+
+    if (!payload.canPersist || !firebaseUser || (!isAdmin && !isApprovedSupplier)) {
+      const previewItem: SupplierMediaItem = {
+        id: docId,
+        supplierId: payload.supplier.id,
+        packageIndex: 0,
+        mediaType: 'image',
+        kind: 'recentWork',
+        mimeType: 'image/jpeg',
+        dataUrl: payload.processed.fullDataUrl,
+        thumbnailUrl: payload.processed.thumbDataUrl,
+        fileSizeBytes: payload.processed.fullBytes,
+        slot: freeSlot,
+        contentHash: payload.processed.contentHash,
+        createdAtMs: nowMs,
+        ...(cleanCaption ? { imageDescription: cleanCaption } : {}),
+        uploaderUid: firebaseUser?.uid || 'preview',
+        createdAt: new Date(nowMs),
+      };
+      setPreviewMediaItems((prev) => [previewItem, ...prev]);
+      return;
+    }
+
+    const uploaded = await uploadRecentWorkAssets({
+      supplierId: payload.supplier.id,
+      slot: freeSlot,
+      ownerUid: firebaseUser.uid,
+      processed: payload.processed,
+      canUseStorage: true,
+    });
+
+    const record: Record<string, unknown> = {
+      supplierId: payload.supplier.id,
+      packageIndex: 0,
+      mediaType: 'image',
+      kind: 'recentWork',
+      mimeType: 'image/jpeg',
+      dataUrl: uploaded.dataUrl,
+      thumbnailUrl: uploaded.thumbnailUrl,
+      fileSizeBytes: uploaded.fileSizeBytes,
+      slot: freeSlot,
+      contentHash: payload.processed.contentHash,
+      createdAtMs: nowMs,
+      uploaderUid: firebaseUser.uid,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    };
+    if (uploaded.storagePath) record.storagePath = uploaded.storagePath;
+    if (uploaded.thumbnailStoragePath) record.thumbnailStoragePath = uploaded.thumbnailStoragePath;
+    if (cleanCaption) record.imageDescription = cleanCaption;
+
+    try {
+      await setDoc(doc(db, 'supplierMedia', docId), record);
+      const savedItem: SupplierMediaItem = {
+        id: docId,
+        supplierId: payload.supplier.id,
+        packageIndex: 0,
+        mediaType: 'image',
+        kind: 'recentWork',
+        mimeType: 'image/jpeg',
+        dataUrl: uploaded.dataUrl,
+        thumbnailUrl: uploaded.thumbnailUrl,
+        storagePath: uploaded.storagePath,
+        thumbnailStoragePath: uploaded.thumbnailStoragePath,
+        fileSizeBytes: uploaded.fileSizeBytes,
+        slot: freeSlot,
+        contentHash: payload.processed.contentHash,
+        createdAtMs: nowMs,
+        ...(cleanCaption ? { imageDescription: cleanCaption } : {}),
+        uploaderUid: firebaseUser.uid,
+        createdAt: new Date(nowMs),
+      };
+      setMediaItems((prev) => [savedItem, ...prev.filter((m) => m.id !== docId)]);
+    } catch (err) {
+      if (uploaded.storedInFirebaseStorage) {
+        await deleteRecentWorkAssets({
+          storagePath: uploaded.storagePath,
+          thumbnailStoragePath: uploaded.thumbnailStoragePath,
+        });
+      }
+      handleFirestoreError(err, OperationType.CREATE, `supplierMedia/${docId}`);
+    }
+  };
+
+  const handleDeleteRecentWork = async (item: SupplierMediaItem) => {
+    const isPreviewItem = previewMediaItems.some((m) => m.id === item.id);
+    if (isPreviewItem || (view.kind === 'supplierDashboard' && view.previewOnly) || !firebaseUser) {
+      setPreviewMediaItems((prev) => prev.filter((m) => m.id !== item.id));
+      showToast('Recent work photo removed.');
+      return;
+    }
+    try {
+      await deleteDoc(doc(db, 'supplierMedia', item.id));
+      await deleteRecentWorkAssets(item);
+      setMediaItems((prev) => prev.filter((m) => m.id !== item.id));
+      showToast('Recent work photo deleted.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `supplierMedia/${item.id}`);
+    }
+  };
+
+  const handleReplaceSupplierMedia = async (mediaId: string, nextDataUrl: string) => {
+    const isPreviewItem = previewMediaItems.some((m) => m.id === mediaId);
+    if (isPreviewItem || (view.kind === 'supplierDashboard' && view.previewOnly) || !firebaseUser) {
+      setPreviewMediaItems((prev) =>
+        prev.map((m) => (m.id === mediaId ? { ...m, dataUrl: nextDataUrl } : m))
+      );
+      showToast('Media replaced.');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'supplierMedia', mediaId), {
+        dataUrl: nextDataUrl.slice(0, 450000),
+      });
+      setMediaItems((prev) =>
+        prev.map((m) => (m.id === mediaId ? { ...m, dataUrl: nextDataUrl.slice(0, 450000) } : m))
+      );
+      showToast('Portfolio media replaced.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `supplierMedia/${mediaId}`);
+    }
+  };
+
+  const handleDeleteSupplierMedia = async (mediaId: string) => {
+    const isPreviewItem = previewMediaItems.some((m) => m.id === mediaId);
+    if (isPreviewItem || (view.kind === 'supplierDashboard' && view.previewOnly) || !firebaseUser) {
+      setPreviewMediaItems((prev) => prev.filter((m) => m.id !== mediaId));
+      showToast('Media removed.');
+      return;
+    }
+    const targetItem = mediaItems.find((m) => m.id === mediaId);
+    try {
+      await deleteDoc(doc(db, 'supplierMedia', mediaId));
+      if (targetItem) {
+        await deleteRecentWorkAssets(targetItem);
+      }
+      setMediaItems((prev) => prev.filter((m) => m.id !== mediaId));
+      showToast('Portfolio media removed.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `supplierMedia/${mediaId}`);
+    }
+  };
+
+  const handleReorderSupplierMedia = async (
+    mediaId: string,
+    swapWithId: string,
+    nextOrderA: number,
+    nextOrderB: number
+  ) => {
+    const aIsPreview = previewMediaItems.some((m) => m.id === mediaId);
+    const bIsPreview = previewMediaItems.some((m) => m.id === swapWithId);
+    if (
+      aIsPreview ||
+      bIsPreview ||
+      (view.kind === 'supplierDashboard' && view.previewOnly) ||
+      !firebaseUser
+    ) {
+      setPreviewMediaItems((prev) =>
+        prev.map((m) =>
+          m.id === mediaId
+            ? { ...m, displayOrder: nextOrderA }
+            : m.id === swapWithId
+            ? { ...m, displayOrder: nextOrderB }
+            : m
+        )
+      );
+      return;
+    }
+    const safeA = Math.max(0, Math.min(10000, Math.round(nextOrderA)));
+    const safeB = Math.max(0, Math.min(10000, Math.round(nextOrderB)));
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'supplierMedia', mediaId), {
+        displayOrder: safeA,
+      });
+      batch.update(doc(db, 'supplierMedia', swapWithId), {
+        displayOrder: safeB,
+      });
+      await batch.commit();
+      setMediaItems((prev) =>
+        prev.map((m) =>
+          m.id === mediaId
+            ? { ...m, displayOrder: safeA }
+            : m.id === swapWithId
+            ? { ...m, displayOrder: safeB }
+            : m
+        )
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `supplierMedia/${mediaId}`);
     }
   };
 
@@ -2319,6 +3067,7 @@ export default function App() {
           supplier={myOwnedSupplier}
           previewOnly={view.previewOnly}
           mediaItems={combinedMediaItems}
+          mediaLoading={mediaLoading}
           incomingBookings={workspaceBookings}
           supplierThreads={workspaceThreads}
           activeThreadId={supplierActiveThreadId}
@@ -2328,8 +3077,18 @@ export default function App() {
           onSendSupplierReply={handleSendSupplierReply}
           onUpdateBookingStatus={handleSupplierUpdateBookingStatus}
           onToggleBlockedDate={handleToggleBlockedDate}
-          onSaveListingDetails={handleSaveListingDetails}
+          onUpdateBookingCapacity={handleUpdateBookingCapacity}
+          onSaveBranding={handleSaveBranding}
+          onSavePackage={handleSavePackage}
+          onDuplicatePackage={handleDuplicatePackage}
+          onTogglePackageActive={handleTogglePackageActive}
+          onDeletePackage={handleDeletePackage}
           onUploadMedia={handleUploadSupplierMedia}
+          onUploadRecentWork={handleUploadRecentWork}
+          onDeleteRecentWork={handleDeleteRecentWork}
+          onReplaceMedia={handleReplaceSupplierMedia}
+          onDeleteMedia={handleDeleteSupplierMedia}
+          onReorderMedia={handleReorderSupplierMedia}
           onCreateAd={handleCreateAd}
           onExit={() => {
             setSupplierActiveThreadId(null);
@@ -2407,9 +3166,16 @@ export default function App() {
     );
   }
 
-  // Auth onboarding gate (only for signed-in users who haven't accepted terms or submitted ID)
-  if (firebaseUser && (!userAccount?.termsAccepted || !userAccount?.idSubmitted)) {
-    const step = !userAccount?.termsAccepted ? 'terms' : 'id';
+  // Auth onboarding gate (only for signed-in users who haven't accepted terms, submitted ID, or submitted selfie)
+  if (
+    firebaseUser &&
+    (!userAccount?.termsAccepted || !userAccount?.idSubmitted || !userAccount?.selfieSubmitted)
+  ) {
+    const step = !userAccount?.termsAccepted
+      ? 'terms'
+      : !userAccount?.idSubmitted
+      ? 'id'
+      : 'selfie';
     return (
       <>
         <AuthGate
@@ -2422,11 +3188,13 @@ export default function App() {
           onGoogleSignIn={handleGoogleSignIn}
           onAcceptTerms={handleAcceptTerms}
           onSubmitId={handleSubmitId}
+          onSubmitSelfie={handleSubmitSelfie}
           onSignOut={handleSignOut}
           onOpenSupplierPortal={() => setSupplierPortalOpen(true)}
         />
         <SupplierPortalSheet
           open={supplierPortalOpen}
+          applicantUid={firebaseUser?.uid}
           userEmail={firebaseUser?.email || ''}
           myApplication={myApplication}
           canSignInToApp={Boolean(firebaseUser)}
@@ -2488,16 +3256,10 @@ export default function App() {
   const exploreActiveFilterCount =
     (exploreCategory !== 'All' ? 1 : 0) +
     (exploreFilters.town !== 'All' ? 1 : 0) +
-    (!isSupplierViewer && exploreFilters.priceRange !== 'all' ? 1 : 0) +
+    (exploreFilters.eventCategory !== 'All' ? 1 : 0) +
     (exploreFilters.minRating > 0 ? 1 : 0) +
     (exploreFilters.eventDate ? 1 : 0) +
-    (exploreFilters.sortBy !== 'recommended' &&
-    !(
-      isSupplierViewer &&
-      (exploreFilters.sortBy === 'price_asc' || exploreFilters.sortBy === 'price_desc')
-    )
-      ? 1
-      : 0) +
+    (exploreFilters.sortBy !== 'recommended' ? 1 : 0) +
     (exploreFilters.verifiedOnly ? 1 : 0);
 
   const hasUnreadIdSupport = Boolean(
@@ -2565,6 +3327,7 @@ export default function App() {
             reviewCount={getRatingStats(activeSupplier).reviewCount}
             reviews={reviewsBySupplier[activeSupplier.id] || []}
             mediaItems={combinedMediaItems}
+            mediaLoading={mediaLoading}
             existingBookings={bookings}
             preferredDateIso={exploreFilters.eventDate || undefined}
             isIdVerified={isIdVerified}
@@ -2573,6 +3336,7 @@ export default function App() {
             hidePricing={shouldHidePricing(activeSupplier)}
             onBack={() => setView({ kind: 'tab' })}
             onToggleSave={handleToggleFavorite}
+            onEnsureMediaLoaded={loadSupplierMedia}
             onStartBooking={(supplierId, initialPackageIndex, initialEventDate) => {
               if (!firebaseUser) {
                 requireAuth('Sign in to send a booking request');
@@ -2580,12 +3344,12 @@ export default function App() {
               }
               setView({ kind: 'booking', supplierId, initialPackageIndex, initialEventDate });
             }}
-            onOpenChat={(supplierId) => {
+            onOpenChat={(supplierId, initialDraft) => {
               if (!firebaseUser) {
                 requireAuth('Sign in to message suppliers');
                 return;
               }
-              setView({ kind: 'chat', supplierId });
+              setView({ kind: 'chat', supplierId, initialDraft });
             }}
             onOpenIdVerification={() => {
               if (!firebaseUser) {
@@ -2618,6 +3382,7 @@ export default function App() {
           />
         ) : firebaseUser && view.kind === 'bookingDone' && activeSupplier ? (
           <BookingDoneView
+            supplier={activeSupplier}
             supplierName={activeSupplier.name}
             onBrowse={() => {
               setActiveTab('home');
@@ -2630,9 +3395,11 @@ export default function App() {
           />
         ) : firebaseUser && view.kind === 'chat' && activeSupplier ? (
           <ChatView
+            supplier={activeSupplier}
             supplierName={activeSupplier.name}
             messages={activeChatMessages}
             currentUserUid={firebaseUser?.uid || ''}
+            initialDraft={view.initialDraft}
             onBack={() => setView({ kind: 'tab' })}
             onSendMessage={(text, imageDataUrl) =>
               handleSendMessage(activeSupplier, text, imageDataUrl)
@@ -2654,14 +3421,15 @@ export default function App() {
           <SavedView
             suppliers={suppliers}
             favorites={favoritesSet}
+            reviewsBySupplier={reviewsBySupplier}
             getRatingStats={getRatingStats}
-            shouldHidePricing={shouldHidePricing}
             onOpenSupplier={(supplierId) => setView({ kind: 'profile', supplierId })}
             onToggleFavorite={handleToggleFavorite}
           />
         ) : firebaseUser && activeTab === 'bookings' ? (
           <BookingsView
             bookings={bookings}
+            suppliersById={suppliersById}
             reviewsByBookingId={reviewsByBookingId}
             reportedBookingIds={openReportedBookingIds}
             reportedSupplierIds={openReportedSupplierIds}
@@ -2679,6 +3447,7 @@ export default function App() {
         ) : firebaseUser && activeTab === 'messages' ? (
           <MessagesView
             threads={chatThreads}
+            suppliersById={suppliersById}
             unreadThreadIds={unreadChatThreadIds}
             idSupportThread={idVerificationThread}
             idStatus={userAccount?.idStatus || 'pending'}
@@ -2760,11 +3529,11 @@ export default function App() {
           <ExploreView
             suppliers={suppliers}
             existingBookings={bookings}
+            reviewsBySupplier={reviewsBySupplier}
+            mediaItems={combinedMediaItems}
             categories={orderedCategories}
             favorites={favoritesSet}
             ads={combinedAds}
-            isSupplierViewer={isSupplierViewer}
-            shouldHidePricing={shouldHidePricing}
             query={exploreQuery}
             onQueryChange={setExploreQuery}
             filterOpen={exploreFilterOpen}
@@ -2809,12 +3578,16 @@ export default function App() {
 
       <SupplierPortalSheet
         open={supplierPortalOpen}
+        applicantUid={firebaseUser?.uid}
         userEmail={userAccount?.email || ''}
         myApplication={myApplication}
-        canSignInToApp={true}
+        canSignInToApp={Boolean(firebaseUser)}
         onClose={() => setSupplierPortalOpen(false)}
         onSubmitApplication={handleSubmitSupplierApplication}
-        onRequireAuthForApply={() => {}}
+        onRequireAuthForApply={() => {
+          setSupplierPortalOpen(false);
+          requireAuth('Sign in to apply as a supplier');
+        }}
         onEnterSupplierDashboard={(previewOnly) =>
           setView({ kind: 'supplierDashboard', previewOnly })
         }

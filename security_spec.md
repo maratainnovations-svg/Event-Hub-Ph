@@ -10,6 +10,8 @@
 7. **Strict Timestamps & Key Whitelists**: All `create` operations validate `createdAt == request.time`; all `update` operations validate `updatedAt == request.time`, immutable ownership fields, and `affectedKeys().hasOnly(...)` action branches.
 8. **Supplier Report Isolation**: Reports in `/supplierReports/{reportId}` can only be created with `reporterUid == request.auth.uid` and `status == 'Open'` (and verified `bookingId` ownership if linked), read only by the reporter or admins, and updated only by admins.
 9. **ID Verification Chat Isolation**: Threads in `/idVerificationChats/{userId}` and messages in `/idVerificationChats/{userId}/messages/{messageId}` are strictly restricted to the matching user (`request.auth.uid == userId`) or a verified admin (`isAdmin()`). Users can only send messages with `senderRole == 'user'`, and only verified admins can send messages with `senderRole == 'admin'`.
+10. **Supplier Branding & Rating Integrity**: Suppliers may only update their own `bio`, `businessLogo`, `coverPhoto`, `businessCategories`, `packages`, `bookedDays`, and `blockedDates` on `/suppliers/{supplierId}`. Fields controlling reputation and visibility (`rating`, `reviewCount`, `isActive`, `isFeatured`, `completedBookings`, `ownerUid`) are locked to verified administrators.
+11. **Event-Specific Package Governance**: Documents in `/supplierPackages/{packageId}` may only be created, updated, or deleted by the verified supplier owner (verified against `/suppliers/{supplierId}.ownerUid`) or an admin. Inactive packages (`isActive == false`) are hidden from other clients' reads while remaining accessible to the owner and admins. Historical `Booking` documents retain snapshot fields (`packageId`, `packageDuration`, `packageInclusions`, `selectedEventCategory`) independently of package edits or deletions.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Self-Admin Escalation**: `POST /users/{uid}` with `role: 'admin'` by non-admin user -> `PERMISSION_DENIED`.
@@ -24,3 +26,6 @@
 10. **Chat Eavesdropping**: `GET /chats/{chatId}/messages/{msgId}` by a third party not listed as `clientUid` or `supplierOwnerUid` -> `PERMISSION_DENIED`.
 11. **Oversized ID Poisoning**: `POST /bookings/{id}` where `id` is 200 characters or contains spaces/slashes -> `PERMISSION_DENIED`.
 12. **Commission Tampering**: `PATCH /platformSettings/commission` with `commissionRate: 0` by a non-admin -> `PERMISSION_DENIED`.
+13. **Supplier Rating / Featured Tampering**: `PATCH /suppliers/{supplierId}` by supplier owner attempting to modify `rating`, `reviewCount`, or `isFeatured` -> `PERMISSION_DENIED`.
+14. **Unauthorized Package Mutation**: `POST /supplierPackages/{pkgId}` or `PATCH /supplierPackages/{pkgId}` by another user who is not the supplier owner -> `PERMISSION_DENIED`.
+

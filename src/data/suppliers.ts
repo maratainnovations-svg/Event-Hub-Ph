@@ -1,5 +1,12 @@
-import type { Booking, ReportReason, Review, Supplier, SupplierApplication, SupplierReport } from '../types';
+import type { Booking, EventCategory, ReportReason, Review, Supplier, SupplierApplication, SupplierMediaItem, SupplierReport } from '../types';
 import { toTimestampMillis } from '../utils/formatTime';
+
+export const EVENT_CATEGORIES: readonly EventCategory[] = [
+  'Weddings',
+  'Birthdays',
+  'Debut',
+  'Baptism',
+] as const;
 
 export const CATEGORIES = [
   'All',
@@ -436,25 +443,45 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'January 2024',
     completedBookings: 118,
+    businessCategories: ['Weddings', 'Debut', 'Birthdays'],
     bookedDays: [6, 13, 14, 20, 27],
     allowsDoubleBooking: true,
     maxBookingsPerDay: 2,
     doubleBookingNote: '2 full photo & video crews available (Crew A & Crew B)',
     packages: [
       {
+        id: 'pkg-1-ceremony',
         name: 'Ceremony Only',
         price: 18000,
+        eventCategory: 'Weddings',
+        duration: '4 hours',
         description: '4 hours, 1 photographer, 200 edited photos',
+        inclusions: ['1 lead documentary photographer', '4 hours coverage', '200+ color-graded digital photos', 'Online gallery delivery'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-1-fullday',
         name: 'Full Day',
         price: 32000,
+        eventCategory: 'Weddings',
+        duration: '8 hours',
         description: '8 hours, 2 photographers, highlight video',
+        inclusions: ['2 photographers + 1 videographer', '8 hours full-day coverage', '3–5 min highlight film', 'USB & cloud gallery'],
+        addons: [{ name: 'Same-Day Edit (SDE) Video', price: 9500 }, { name: 'Drone Aerial Coverage', price: 4500 }],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
-        name: 'Signature',
-        price: 55000,
-        description: 'Full day, same-day edit, album, prenup shoot',
+        id: 'pkg-1-debut',
+        name: 'Debut & Birthday Story',
+        price: 22000,
+        eventCategory: 'Debut',
+        duration: '6 hours',
+        description: 'Pre-debut portrait session plus 6-hour evening celebration coverage',
+        inclusions: ['Pre-debut studio or outdoor portrait session', '6-hour event photo + highlights reel', '150+ edited high-res photos'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -472,22 +499,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'March 2024',
     completedBookings: 74,
+    businessCategories: ['Weddings', 'Debut', 'Baptism', 'Birthdays'],
     bookedDays: [7, 14, 15, 21, 28],
     packages: [
       {
+        id: 'pkg-2-dayof',
         name: 'Day-of Coordination',
         price: 15000,
+        eventCategory: 'Weddings',
+        duration: '12 hours',
         description: 'Timeline, supplier call sheets, 1 coordinator',
+        inclusions: ['Detailed event timeline & program flow', 'Supplier confirmation & call sheets', 'Lead coordinator + 2 assistants on-site'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
-        name: 'Partial Planning',
-        price: 30000,
-        description: '3 months of support, supplier sourcing',
+        id: 'pkg-2-partial',
+        name: 'Debut Full Direction',
+        price: 28000,
+        eventCategory: 'Debut',
+        duration: '3 months prep + event day',
+        description: '3 months of support, 18 roses & candles coordination, host script',
+        inclusions: ['3-month supplier sourcing support', 'Debutante program & cotillion rehearsal', '3-person event day crew'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-2-full',
         name: 'Full Planning',
         price: 60000,
+        eventCategory: 'Weddings',
+        duration: '6–12 months',
         description: 'Start-to-finish planning and styling direction',
+        inclusions: ['Unlimited planning consultations', 'Budget management & vendor negotiation', 'Full 5-person coordination team'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -505,22 +551,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'May 2024',
     completedBookings: 62,
+    businessCategories: ['Weddings', 'Birthdays', 'Debut', 'Baptism'],
     bookedDays: [5, 12, 13, 19, 26],
     packages: [
       {
+        id: 'pkg-3-garden',
         name: 'Garden Ceremony',
         price: 25000,
+        eventCategory: 'Weddings',
+        duration: '4 hours',
         description: 'Lawn, chairs, bridal room, 4 hours',
+        inclusions: ['Manicured garden ceremony lawn', '100 white garden chairs', 'Air-conditioned bridal prep suite', 'Dedicated parking'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-3-baptism',
+        name: 'Intimate Baptism Pavilion',
+        price: 18000,
+        eventCategory: 'Baptism',
+        duration: '5 hours',
+        description: 'Air-conditioned pavilion for 60 guests near cathedral route',
+        inclusions: ['Air-conditioned function pavilion (5 hrs)', 'Round banquet tables & Tiffany chairs', 'Basic sound system & projector'],
+        customQuoteEnabled: true,
+        isActive: true,
+      },
+      {
+        id: 'pkg-3-hall',
         name: 'Hall + Garden',
         price: 70000,
+        eventCategory: 'Weddings',
+        duration: '8 hours',
         description: 'Ceremony and reception, up to 150 guests',
-      },
-      {
-        name: 'Weekend Exclusive',
-        price: 140000,
-        description: 'Whole resort for 2 days, 12 rooms',
+        inclusions: ['Garden lawn + grand reception hall', '2 overnight resort rooms for family', 'Generator backup & valet security'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -538,25 +603,44 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'February 2024',
     completedBookings: 146,
+    businessCategories: ['Weddings', 'Birthdays', 'Debut', 'Baptism'],
     bookedDays: [6, 13, 14, 20, 27],
     allowsDoubleBooking: true,
     maxBookingsPerDay: 2,
     doubleBookingNote: '2 catering mobile kitchen teams for concurrent venues',
     packages: [
       {
+        id: 'pkg-4-b50',
         name: 'Buffet 50 pax',
         price: 32500,
+        eventCategory: 'Baptism',
+        duration: '4 hours service',
         description: '4 mains, 2 sides, dessert, service staff',
+        inclusions: ['4 signature Zamboangueño mains', '2 sides + fresh tropical dessert bar', 'Uniformed banquet servers', 'Complete chafing dishes & glassware'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-4-b100',
         name: 'Buffet 100 pax',
         price: 60000,
+        eventCategory: 'Birthdays',
+        duration: '5 hours service',
         description: '5 mains, 2 sides, dessert, setup',
+        inclusions: ['5 main entrees including Curacha option', 'Styled buffet centerpiece', 'Free food tasting for 4 pax'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-4-plated',
         name: 'Plated 100 pax',
         price: 85000,
+        eventCategory: 'Weddings',
+        duration: '6 hours service',
         description: '5-course plated service, waiters, linens',
+        inclusions: ['5-course plated VIP & guest service', 'Dedicated headwaiters per 2 tables', 'Fine table linens & floral napkins'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -574,22 +658,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'June 2024',
     completedBookings: 89,
+    businessCategories: ['Weddings', 'Debut'],
     bookedDays: [7, 14, 15, 21, 28],
     packages: [
       {
+        id: 'pkg-5-bride',
         name: 'Bride Only',
         price: 6500,
+        eventCategory: 'Weddings',
+        duration: 'Prep + 1 retouch',
         description: 'Trial, hair and makeup, touch-up kit',
+        inclusions: ['Airbrush HD bridal makeup & hairstyling', 'Pre-wedding trial session', 'Bridal retouch kit'],
+        customQuoteEnabled: false,
+        isActive: true,
       },
       {
-        name: 'Bride + 3',
-        price: 14000,
-        description: 'Bride plus three entourage members',
+        id: 'pkg-5-debut',
+        name: 'Debutante Glam + 2 Moms',
+        price: 9500,
+        eventCategory: 'Debut',
+        duration: 'Full evening (2 looks)',
+        description: 'Grand entrance look plus cotillion hair & makeup change',
+        inclusions: ['2 full debutante hair & makeup looks', 'Hair & makeup for 2 guests/moms', 'Lashes & hair accessories styling'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-5-party',
         name: 'Whole Party',
         price: 24000,
+        eventCategory: 'Weddings',
+        duration: 'Full day',
         description: 'Up to 8 people, two artists',
+        inclusions: ['Bride + 7 entourage or mothers', '2 senior artists + 2 hairstylists', 'Groom grooming included'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -607,22 +710,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'August 2024',
     completedBookings: 43,
+    businessCategories: ['Weddings', 'Baptism', 'Birthdays'],
     bookedDays: [5, 12, 13, 19, 26],
     packages: [
       {
+        id: 'pkg-6-bouquet',
         name: 'Bouquet Set',
         price: 5500,
+        eventCategory: 'Weddings',
+        duration: 'Delivery on event morning',
         description: 'Bridal bouquet, 4 entourage, boutonnieres',
+        inclusions: ['Fresh tropical bridal bouquet', '4 bridesmaid mini bouquets', '6 boutonnieres + corsages'],
+        customQuoteEnabled: false,
+        isActive: true,
       },
       {
+        id: 'pkg-6-ceremony',
         name: 'Ceremony Styling',
         price: 22000,
+        eventCategory: 'Weddings',
+        duration: 'Full ceremony setup & teardown',
         description: 'Aisle, arch, altar florals',
+        inclusions: ['Statement floral arch', '12 aisle floral markers', 'Altar & welcome easel arrangements'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
-        name: 'Full Venue',
-        price: 48000,
-        description: 'Ceremony, reception tables, entrance',
+        id: 'pkg-6-baptism',
+        name: 'Baptism Pastel Table Styling',
+        price: 12500,
+        eventCategory: 'Baptism',
+        duration: '4 hours setup',
+        description: 'Fresh floral welcome backdrop & 6 table centerpieces',
+        inclusions: ['Custom name backdrop with fresh florals', '6 guest table centerpieces', 'Cake table styling'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -639,25 +761,44 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'October 2024',
     completedBookings: 81,
+    businessCategories: ['Weddings', 'Debut', 'Birthdays'],
     bookedDays: [6, 13, 20],
     allowsDoubleBooking: true,
     maxBookingsPerDay: 2,
     doubleBookingNote: 'Up to 2 sound and lighting setups for simultaneous events per day',
     packages: [
       {
+        id: 'pkg-7-intimate',
         name: 'Intimate Audio + Lights',
         price: 12000,
+        eventCategory: 'Birthdays',
+        duration: '6 hours',
         description: 'Up to 100 guests, dual speakers, wireless mics, warm uplights',
+        inclusions: ['2 powered full-range speakers', '4 wireless microphones', '12 RGBW mood uplights', 'On-site audio technician'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-7-pro',
         name: 'Reception Pro Rig',
         price: 24000,
+        eventCategory: 'Weddings',
+        duration: '8 hours',
         description: 'Up to 250 guests, subwoofers, moving heads, smoke machine',
+        inclusions: ['Line array PA + dual subwoofers', '8 beam moving heads + follow spot', 'Low-lying fog for first dance'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-7-led',
         name: 'LED Wall + Full Concert',
         price: 45000,
+        eventCategory: 'Debut',
+        duration: '10 hours',
         description: '9x12ft LED wall, full truss lighting, live audio tech',
+        inclusions: ['9x12ft P3 indoor/outdoor LED wall', 'Full aluminum truss lighting rig', 'DJ & live band mixer support'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -674,22 +815,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'November 2024',
     completedBookings: 97,
+    businessCategories: ['Weddings', 'Birthdays', 'Debut', 'Baptism'],
     bookedDays: [12, 19, 27],
     packages: [
       {
+        id: 'pkg-8-2tier',
         name: '2-Tier Classic',
         price: 6500,
+        eventCategory: 'Baptism',
+        duration: 'Delivered & styled on-site',
         description: 'All-edible 6" + 9" custom cake with delivery inside city',
+        inclusions: ['All-edible 2-tier custom cake', 'Choice of moist chocolate, red velvet, or ube', 'Free delivery within Zamboanga City'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-8-3tier',
         name: '3-Tier Signature',
         price: 12500,
+        eventCategory: 'Weddings',
+        duration: 'Delivered & styled on-site',
         description: '3-tier floral centerpiece cake plus 30 matching cupcakes',
+        inclusions: ['3-tier wedding/debut centerpiece cake', '30 customized theme cupcakes', 'Gold or crystal cake stand rental'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-8-dessert',
         name: 'Grand Dessert Table',
         price: 22000,
+        eventCategory: 'Birthdays',
+        duration: 'Full table styling',
         description: '3-tier cake + 80 pastries, cake pops, and grazing styling',
+        inclusions: ['3-tier themed centerpiece cake', '80 assorted French macarons, cake pops & tartlets', 'Complete table styling & labels'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -706,22 +866,41 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'January 2025',
     completedBookings: 65,
+    businessCategories: ['Weddings', 'Debut'],
     bookedDays: [7, 14, 21],
     packages: [
       {
+        id: 'pkg-9-bridal',
         name: 'Bridal Rental',
         price: 14000,
+        eventCategory: 'Weddings',
+        duration: '5-day rental window',
         description: 'First-wear or premium couture gown with veil and alterations',
+        inclusions: ['Couture bridal gown rental', 'Cathedral or fingertip veil', '2 custom fitting alterations + steaming'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
-        name: 'Bride + Groom Duo',
-        price: 22000,
-        description: 'Bridal gown + custom-fitted barong or suit rental',
+        id: 'pkg-9-debut',
+        name: 'Debutante Ballgown Set',
+        price: 11500,
+        eventCategory: 'Debut',
+        duration: '4-day rental window',
+        description: 'Grand ballgown + cocktail change dress with tiara & fitting',
+        inclusions: ['Grand ballgown for 18 roses', 'Cocktail party dress for after-party', 'Steaming & garment bag'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-9-entourage',
         name: 'Full Entourage Set',
         price: 42000,
+        eventCategory: 'Weddings',
+        duration: '5-day rental window',
         description: 'Bride, groom, 6 bridesmaids, 6 groomsmen, and parents',
+        inclusions: ['Bride + groom couture attire', '6 bridesmaid gowns + 6 barong/suits', 'Mother of bride & groom dresses'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -738,25 +917,44 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'February 2025',
     completedBookings: 112,
+    businessCategories: ['Weddings', 'Birthdays', 'Debut', 'Baptism'],
     bookedDays: [5, 13, 26],
     allowsDoubleBooking: true,
     maxBookingsPerDay: 2,
     doubleBookingNote: 'Up to 2 photo & 360 booth setups per day',
     packages: [
       {
+        id: 'pkg-10-classic',
         name: 'Classic Unlimited 2hrs',
         price: 5500,
+        eventCategory: 'Birthdays',
+        duration: '2 hours unlimited',
         description: '2 hours unlimited prints, custom frame overlay, props',
+        inclusions: ['Unlimited high-gloss 4R prints', 'Custom event frame template', 'Fun props & 2 booth attendants'],
+        customQuoteEnabled: false,
+        isActive: true,
       },
       {
+        id: 'pkg-10-mirror',
         name: 'Mirror Booth + Photoman',
         price: 11000,
+        eventCategory: 'Weddings',
+        duration: '3 hours',
         description: '3 hours mirror booth plus roaming DSLR print station',
+        inclusions: ['Interactive touch mirror booth', 'Roaming DSLR photoman', 'Magnetic strip upgrades + online album'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-10-360',
         name: '360 Video Booth VIP',
         price: 15500,
+        eventCategory: 'Debut',
+        duration: '3 hours',
         description: '3 hours 360 platform, stanchions, instant AirDrop/QR sharing',
+        inclusions: ['LED 360 spin platform + red carpet', 'Instant slow-mo music video QR sharing', '2 operators + studio ring lights'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -773,17 +971,30 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'March 2025',
     completedBookings: 78,
+    businessCategories: ['Weddings', 'Debut', 'Birthdays', 'Baptism'],
     bookedDays: [6, 14, 28],
     packages: [
       {
+        id: 'pkg-11-hosting',
         name: 'Reception Hosting',
         price: 8000,
+        eventCategory: 'Weddings',
+        duration: '4 hours reception',
         description: 'Program script consultation, 4-hour reception hosting',
+        inclusions: ['1-on-1 program consultation', '4-hour reception hosting (English/Tagalog/Bisaya/Chavacano)', 'Coordination with DJ & lights crew'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-11-acoustic',
         name: 'Host + Acoustic Duo',
         price: 16500,
+        eventCategory: 'Debut',
+        duration: '5 hours',
         description: 'Full hosting plus live ceremony & dinner acoustic set',
+        inclusions: ['Full debut or wedding hosting', 'Live acoustic guitar & vocals for dinner', 'Custom song requests'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -800,25 +1011,124 @@ export const DEFAULT_SUPPLIERS: Supplier[] = [
     isActive: true,
     joinedLabel: 'April 2025',
     completedBookings: 59,
+    businessCategories: ['Weddings', 'Birthdays', 'Debut', 'Baptism'],
     bookedDays: [12, 19, 26],
     allowsDoubleBooking: true,
     maxBookingsPerDay: 2,
     doubleBookingNote: 'Up to 2 event rental dispatches per day',
     packages: [
       {
+        id: 'pkg-12-chairs',
         name: '100 Tiffany Chairs',
         price: 9500,
+        eventCategory: 'Baptism',
+        duration: '24-hour event rental',
         description: 'Gold or white Tiffany chairs with cushions and delivery',
+        inclusions: ['100 gold or white resin Tiffany chairs', 'Padded white cushions', 'Delivery, arrangement & pickup'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-12-lounge',
         name: 'Lounge & Sweetheart Set',
         price: 15000,
+        eventCategory: 'Debut',
+        duration: '24-hour event rental',
         description: 'Tufted bridal sofa, cocktail tables, arch frame, backdrop',
+        inclusions: ['Tufted velvet sweetheart sofa', '4 cocktail tables with spandex covers', 'Gold geometric backdrop frame'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
       {
+        id: 'pkg-12-banquet',
         name: 'Full 200-Pax Banquet Gear',
         price: 34000,
+        eventCategory: 'Weddings',
+        duration: '24-hour event rental',
         description: 'Tables, Tiffany chairs, linens, centerpiece stands, truss',
+        inclusions: ['20 round banquet tables + 200 Tiffany chairs', 'Floor-length premium linens', '20 centerpiece stands + setup team'],
+        customQuoteEnabled: true,
+        isActive: true,
+      },
+    ],
+  },
+  {
+    id: '13',
+    name: 'Kislap Studio Dapitan',
+    categories: 'Photographer',
+    city: 'Dapitan, Zamboanga del Norte',
+    rating: 5.0,
+    reviewCount: 3,
+    hue: 290,
+    bio: 'Fresh boutique editorial portrait studio specializing in intimate coastal weddings, baptisms, and birthdays in Dapitan & Dipolog.',
+    ownerUid: 'system',
+    isActive: true,
+    joinedLabel: 'November 2026',
+    completedBookings: 4,
+    businessCategories: ['Weddings', 'Baptism', 'Birthdays'],
+    bookedDays: [],
+    packages: [
+      {
+        id: 'pkg-13-baptism',
+        name: 'Christening & Family Story',
+        price: 8500,
+        eventCategory: 'Baptism',
+        duration: '3 hours',
+        description: 'Church ceremony + family lunch portrait coverage',
+        inclusions: ['1 lead photographer', '3 hours coverage (church + reception)', '150+ edited high-res photos'],
+        customQuoteEnabled: true,
+        isActive: true,
+      },
+      {
+        id: 'pkg-13-elopement',
+        name: 'Sunset Beach Elopement',
+        price: 16500,
+        eventCategory: 'Weddings',
+        duration: '5 hours',
+        description: 'Intimate Dakak & Dapitan shoreline wedding photography',
+        inclusions: ['5 hours documentary photography', '250+ edited photos within 7 days', 'Complimentary 20-page layflat mini album'],
+        customQuoteEnabled: true,
+        isActive: true,
+      },
+    ],
+  },
+  {
+    id: '14',
+    name: 'Bistro Pilar Catering & Grazing',
+    categories: 'Caterers',
+    city: 'Zamboanga City',
+    rating: 4.8,
+    reviewCount: 2,
+    hue: 12,
+    bio: 'Artisanal charcuterie grazing tables and curated fiesta buffets for intimate birthdays, debuts, and baptisms.',
+    ownerUid: 'system',
+    isActive: true,
+    joinedLabel: 'November 2026',
+    completedBookings: 2,
+    businessCategories: ['Birthdays', 'Baptism', 'Debut'],
+    bookedDays: [],
+    packages: [
+      {
+        id: 'pkg-14-graze',
+        name: 'Grazing Table 40 pax',
+        price: 11500,
+        eventCategory: 'Birthdays',
+        duration: '3 hours display',
+        description: 'Artisan cheeses, cold cuts, tropical fruits & pastries styled on-site',
+        inclusions: ['1.8-meter styled grazing spread', 'Eco-wooden plates & bamboo tongs', 'Full setup & styling'],
+        customQuoteEnabled: true,
+        isActive: true,
+      },
+      {
+        id: 'pkg-14-fiesta',
+        name: 'Intimate Fiesta 60 pax',
+        price: 29500,
+        eventCategory: 'Baptism',
+        duration: '4 hours service',
+        description: '4 hot mains, pasta, grazing appetizer corner & servers',
+        inclusions: ['4 mains + pasta + starter grazing board', 'Uniformed servers & tableware', 'Chilled calamansi & cucumber coolers'],
+        customQuoteEnabled: true,
+        isActive: true,
       },
     ],
   },
@@ -1251,3 +1561,151 @@ export const SAMPLE_SUPPLIER_REVIEWS: Record<string, Review[]> = {
     },
   ],
 };
+
+export interface SatisfactionResult {
+  isNewSupplier: boolean;
+  percentage: number | null;
+  label: string;
+  shortLabel: string;
+  verifiedCount: number;
+  fourFiveStarCount: number;
+}
+
+export function getSatisfactionStats(
+  rating: number,
+  reviewCount: number,
+  verifiedReviews: readonly Review[] = [],
+  isSeededSystemSupplier = false
+): SatisfactionResult {
+  // Prefer actual verified Firestore reviews whenever present; for seeded demo suppliers,
+  // combine sample historical counts accurately. Never show satisfaction % below 5 reviews.
+  if (verifiedReviews.length >= 5) {
+    const fourFive = verifiedReviews.filter((r) => r.rating >= 4).length;
+    const pct = Math.round((fourFive / verifiedReviews.length) * 100);
+    return {
+      isNewSupplier: false,
+      percentage: pct,
+      label: `${pct}% satisfaction`,
+      shortLabel: `${pct}%`,
+      verifiedCount: verifiedReviews.length,
+      fourFiveStarCount: fourFive,
+    };
+  }
+
+  if (reviewCount < 5) {
+    return {
+      isNewSupplier: true,
+      percentage: null,
+      label: 'New Supplier',
+      shortLabel: 'New Supplier',
+      verifiedCount: Math.max(reviewCount, verifiedReviews.length),
+      fourFiveStarCount: verifiedReviews.filter((r) => r.rating >= 4).length,
+    };
+  }
+
+  // Fallback for seeded demo catalog suppliers with historical baseline counts >= 5
+  const sampleFactor = isSeededSystemSupplier
+    ? rating >= 4.9
+      ? 0.98
+      : rating >= 4.8
+      ? 0.96
+      : rating >= 4.7
+      ? 0.94
+      : 0.92
+    : Math.max(0, Math.min(1, rating / 5));
+
+  const basePositive = Math.round(reviewCount * sampleFactor);
+  const pct = Math.min(100, Math.max(0, Math.round((basePositive / reviewCount) * 100)));
+  return {
+    isNewSupplier: false,
+    percentage: pct,
+    label: `${pct}% satisfaction`,
+    shortLabel: `${pct}%`,
+    verifiedCount: reviewCount,
+    fourFiveStarCount: basePositive,
+  };
+}
+
+export function calculateClientSatisfaction(
+  rating: number,
+  reviewCount: number,
+  reviews: readonly Review[] = []
+): string {
+  return getSatisfactionStats(rating, reviewCount, reviews, true).label;
+}
+
+export function getSupplierEventCategories(supplier: Pick<Supplier, 'businessCategories' | 'packages'>): EventCategory[] {
+  const set = new Set<EventCategory>();
+  for (const cat of supplier.businessCategories || []) {
+    set.add(cat);
+  }
+  for (const pkg of supplier.packages || []) {
+    if (pkg.eventCategory && pkg.isActive !== false) {
+      set.add(pkg.eventCategory);
+    }
+  }
+  if (set.size === 0) {
+    return ['Weddings'];
+  }
+  return EVENT_CATEGORIES.filter((c) => set.has(c));
+}
+
+export function computeRecommendedScore(
+  supplier: Supplier,
+  stats: { rating: number; reviewCount: number },
+  context: {
+    selectedCategory: string;
+    selectedEventCategory: EventCategory | 'All';
+    selectedTown: string;
+    mediaCount: number;
+    completedBookings: number;
+    responseRate: number;
+  }
+): number {
+  let score = 0;
+
+  // 1. Customer ratings & verified review volume
+  const reviewConfidence = Math.min(1, stats.reviewCount / 25);
+  score += stats.rating * 14 * (0.4 + 0.6 * reviewConfidence);
+  score += Math.min(20, Math.log1p(stats.reviewCount) * 5.2);
+
+  // 2. Portfolio completeness (logo, cover, portfolio photos, active packages)
+  if (supplier.businessLogo) score += 8;
+  if (supplier.coverPhoto || supplier.imageUrl) score += 8;
+  score += Math.min(12, context.mediaCount * 2.5);
+  const activePackagesCount = (supplier.packages || []).filter((p) => p.isActive !== false).length;
+  score += Math.min(10, activePackagesCount * 2.5);
+
+  // 3. Category & Event Category relevance
+  if (context.selectedCategory !== 'All' && matchesCategory(supplier.categories, context.selectedCategory)) {
+    score += 18;
+  }
+  if (context.selectedEventCategory !== 'All') {
+    const supEvents = getSupplierEventCategories(supplier);
+    if (supEvents.includes(context.selectedEventCategory)) {
+      score += 18;
+    }
+  }
+
+  // 4. Completed bookings volume
+  score += Math.min(16, Math.log1p(context.completedBookings) * 3.5);
+
+  // 5. Responsiveness
+  score += (context.responseRate / 100) * 10;
+
+  // 6. Location proximity
+  if (context.selectedTown && context.selectedTown !== 'All') {
+    if (matchesLocation(supplier.city, context.selectedTown)) {
+      score += 16;
+    }
+  }
+
+  // 7. Fair new-supplier exposure boost (< 5 verified reviews)
+  if (stats.reviewCount < 5) {
+    score += 14;
+  }
+
+  return score;
+}
+
+
